@@ -1,11 +1,9 @@
 namespace CitasMedicas.Api.Modules.Patients.Application.Dtos;
 
-public record RegistroPacienteRequest(
+public record CompletarPerfilPacienteRequest(
     string Nombre,
     string DocumentoIdentidad,
-    string Telefono,
-    string Email,
-    string Password
+    string Telefono
 );
 
 public record PacienteDto(string Id, string Nombre, string DocumentoIdentidad, string Telefono, string Email);

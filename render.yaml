@@ -43,12 +43,6 @@ services:
         sync: false
       - key: Keycloak__Audience
         value: piedrazul-api
-      - key: Keycloak__Realm
-        value: piedrazul-keycloak
-      - key: Keycloak__ServiceClientId
-        value: piedrazul-api
-      - key: Keycloak__ServiceClientSecret
-        sync: false
       - key: Cors__AllowedOrigins__0
         sync: false
 

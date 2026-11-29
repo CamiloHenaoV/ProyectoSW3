@@ -4,9 +4,7 @@ describe('validarRegistro', () => {
   const valido = {
     nombre: 'Ana Gómez',
     documentoIdentidad: '1061234567',
-    telefono: '3001234567',
-    email: 'ana@correo.com',
-    password: 'Segura2026'
+    telefono: '3001234567'
   };
 
   it('acepta datos válidos', () => {
@@ -17,10 +15,8 @@ describe('validarRegistro', () => {
     const errores = validarRegistro({
       nombre: 'A',
       documentoIdentidad: '10.612.345',
-      telefono: '12',
-      email: 'ana@',
-      password: 'corta'
+      telefono: '12'
     });
-    expect(Object.keys(errores).sort()).toEqual(['documentoIdentidad', 'email', 'nombre', 'password', 'telefono']);
+    expect(Object.keys(errores).sort()).toEqual(['documentoIdentidad', 'nombre', 'telefono']);
   });
 });

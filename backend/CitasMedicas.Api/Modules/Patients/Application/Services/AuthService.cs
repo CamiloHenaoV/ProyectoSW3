@@ -29,6 +29,9 @@ public class AuthService
         if (paciente is null)
             return null;
 
+        if (string.IsNullOrWhiteSpace(paciente.PasswordHash))
+            return null;
+
         var passwordOk = BCrypt.Net.BCrypt.Verify(request.Password, paciente.PasswordHash);
         if (!passwordOk)
             return null;

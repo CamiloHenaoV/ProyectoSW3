@@ -26,6 +26,13 @@ export class AuthService {
     this.sesionActual.set(await this.proveedor.iniciarSesion(credenciales));
   }
 
+  async iniciarRegistro(): Promise<void> {
+    if (!this.proveedor.iniciarRegistro)
+      throw new Error('El proveedor de autenticación no admite registro hospedado.');
+
+    await this.proveedor.iniciarRegistro();
+  }
+
   async cerrarSesion(): Promise<void> {
     this.sesionActual.set(null);
     await this.proveedor.cerrarSesion();

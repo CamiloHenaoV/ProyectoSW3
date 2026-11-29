@@ -53,6 +53,24 @@ public class AuthServiceTests
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task LoginAsync_DevuelveNullCuandoCuentaNoTieneClaveLocal()
+    {
+        var repository = new FakePacienteRepository(new Paciente
+        {
+            Id = "67f0d2e8b1d3a2d1f2b7b9f3",
+            Nombre = "Paciente Keycloak",
+            Email = "paciente@example.com",
+            PasswordHash = string.Empty,
+            Rol = Roles.Paciente
+        });
+        var service = new AuthService(repository, new FakeJwtTokenService());
+
+        var result = await service.LoginAsync(new LoginRequest("paciente@example.com", "Paciente123"));
+
+        Assert.Null(result);
+    }
+
     private sealed class FakePacienteRepository : IPacienteRepository
     {
         private readonly Paciente? _paciente;
@@ -67,6 +85,13 @@ public class AuthServiceTests
         public Task<Paciente?> BuscarPorDocumentoExactoAsync(string documento) => Task.FromResult(_paciente);
         public Task<Paciente?> BuscarPorSubjectKeycloakAsync(string subjectId) => Task.FromResult(_paciente);
         public Task<bool> VincularIdentidadKeycloakAsync(string pacienteId, string subjectId) => Task.FromResult(true);
+        public Task<bool> VincularPerfilKeycloakAsync(
+            string pacienteId,
+            string subjectId,
+            string email,
+            string nombre,
+            string documento,
+            string telefono) => Task.FromResult(false);
         public Task CreateAsync(Paciente entity) => Task.CompletedTask;
         public Task<bool> UpdateAsync(string id, Paciente entity) => Task.FromResult(true);
         public Task<bool> DeleteAsync(string id) => Task.FromResult(true);

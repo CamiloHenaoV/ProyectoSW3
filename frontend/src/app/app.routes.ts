@@ -19,6 +19,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/registro/registro').then((m) => m.RegistroPage)
   },
   {
+    path: 'registro/perfil',
+    canActivate: [rolesGuard(Rol.Paciente)],
+    title: 'Completar perfil · Piedrazul',
+    loadComponent: () => import('./pages/registro/registro-perfil').then((m) => m.RegistroPerfilPage)
+  },
+  {
     // RF2
     path: 'agendar',
     canActivate: [rolesGuard(Rol.Paciente)],

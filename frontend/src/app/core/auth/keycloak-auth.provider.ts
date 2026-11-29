@@ -10,7 +10,7 @@ const VIGENCIA_MINIMA_SEGUNDOS = 30;
 /** Subconjunto de keycloak-js que usamos; facilita las pruebas con un doble. */
 export type ClienteKeycloak = Pick<
   Keycloak,
-  'init' | 'login' | 'logout' | 'updateToken' | 'token' | 'tokenParsed' | 'onTokenExpired'
+  'init' | 'login' | 'register' | 'logout' | 'updateToken' | 'token' | 'tokenParsed' | 'onTokenExpired'
 >;
 
 export type FabricaClienteKeycloak = (config: KeycloakConfig) => ClienteKeycloak;
@@ -55,6 +55,10 @@ export class KeycloakAuthProvider implements AuthProvider {
   async iniciarSesion(): Promise<SesionUsuario | null> {
     await this.cliente.login({ redirectUri: `${this.origen}/login` });
     return null;
+  }
+
+  async iniciarRegistro(): Promise<void> {
+    await this.cliente.register({ redirectUri: `${this.origen}/registro/perfil` });
   }
 
   async cerrarSesion(): Promise<void> {

@@ -185,7 +185,10 @@ public class CitasControllerTests
 
     private sealed class FakePacienteService(PacienteDto? pacienteResuelto = null) : IPacienteService
     {
-        public Task<PacienteDto> RegistrarAsync(RegistroPacienteRequest request)
+        public Task<PacienteDto> CompletarPerfilKeycloakAsync(
+            CompletarPerfilPacienteRequest request,
+            string email,
+            string subjectId)
             => Task.FromResult(new PacienteDto("", "", "", "", ""));
 
         public Task<PacienteDto?> ObtenerPorIdAsync(string id)

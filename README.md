@@ -184,14 +184,13 @@ Los secretos no se guardan en el repositorio; cada entorno define sus valores co
 cd backend/CitasMedicas.Api
 
 dotnet user-secrets set "MongoDbSettings:ConnectionString" "<URI de MongoDB Atlas>"
-dotnet user-secrets set "Keycloak:ServiceClientSecret" "<client-secret de piedrazul-api>"
 
 dotnet run --launch-profile http
 ```
 
-En desarrollo, la API valida los JWT con el realm Keycloak `piedrazul` (`http://localhost:8080/realms/piedrazul`) y la audiencia `piedrazul-api`, valores configurados en `appsettings.Development.json`. Por eso no se requiere una clave JWT local cuando se usa el frontend configurado para Keycloak.
+En desarrollo, la API valida los JWT con el realm Keycloak `piedrazul` (`http://localhost:8080/realms/piedrazul`) y la audiencia `piedrazul-api`, valores configurados en `appsettings.Development.json`. El registro usa la pantalla hospedada de Keycloak; el backend no necesita un secreto de cliente para crear usuarios.
 
-El secreto se obtiene en la consola de Keycloak, en el cliente `piedrazul-api` → **Credentials**. El servicio de registro lo usa del lado del backend para crear la cuenta y asignarle el rol `Paciente`; no lo configures en Angular ni lo guardes en el repositorio.
+Para Cloud-IAM, activa **User registration** y **Verify email** en el realm `piedrazul-keycloak`, agrega el rol de realm `Paciente` a los roles predeterminados y confirma que el scope `email` esté asignado al cliente como predeterminado para incluir `email_verified` en el token. Así, los usuarios nuevos podrán completar su perfil con el token de Keycloak y la API vinculará el `sub` verificado con MongoDB. El cliente `piedrazul-frontend` debe permitir los callbacks `https://proyecto-sw-3-dusky.vercel.app/registro/perfil` y `http://localhost:4200/registro/perfil` durante desarrollo.
 
 Si `Keycloak:Authority` no está configurado, la API usa el esquema JWT local del primer corte y requiere `JwtSettings:Key` de al menos 32 caracteres.
 
@@ -247,7 +246,7 @@ Todas las rutas cuelgan de /api. Salvo las rutas públicas, requieren el encabez
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | POST | /auth/login | Público | Inicio de sesión y emisión del JWT |
-| POST | /pacientes/registro | Público | Registro de un paciente |
+| POST | /pacientes/registro | Paciente autenticado con correo verificado | Completa el perfil de paciente vinculado al `sub` de Keycloak |
 | GET | /pacientes/{id} | Autenticado | Consulta de datos del paciente |
 | GET | /medicos | Autenticado | Lista de médicos y terapistas activos |
 | GET | /medicos?incluirInactivos=true | Administrador | Lista todos los médicos y terapistas |

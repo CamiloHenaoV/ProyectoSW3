@@ -67,6 +67,73 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task CompletarPerfil_ExigePacienteAutenticadoYCorreoVerificado()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
+        {
+            Content = JsonContent.Create(
+                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+        };
+        request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Paciente);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var paciente = await response.Content.ReadFromJsonAsync<PacienteDto>();
+        Assert.Equal("integration@example.com", paciente!.Email);
+        Assert.Equal("Ana Gómez", paciente.Nombre);
+    }
+
+    [Fact]
+    public async Task CompletarPerfil_RechazaCorreoNoVerificado()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
+        {
+            Content = JsonContent.Create(
+                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+        };
+        request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Paciente);
+        request.Headers.Add(IntegrationTestAuthHandler.EmailVerifiedHeader, "false");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CompletarPerfil_RequierePacienteAutenticado()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
+        {
+            Content = JsonContent.Create(
+                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+        };
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CompletarPerfil_RechazaOtrosRoles()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
+        {
+            Content = JsonContent.Create(
+                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+        };
+        request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Agendador);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 }
 
 public sealed class CitasApiFactory : WebApplicationFactory<Program>
@@ -169,8 +236,16 @@ public sealed class RecordingCitaService : ICitaService
 
 public sealed class FakePacienteService : IPacienteService
 {
-    public Task<PacienteDto> RegistrarAsync(RegistroPacienteRequest request)
-        => throw new NotSupportedException();
+    public Task<PacienteDto> CompletarPerfilKeycloakAsync(
+        CompletarPerfilPacienteRequest request,
+        string email,
+        string subjectId)
+        => Task.FromResult(new PacienteDto(
+            "integration-paciente",
+            request.Nombre,
+            request.DocumentoIdentidad,
+            request.Telefono,
+            email));
 
     public Task<PacienteDto?> ObtenerPorIdAsync(string id)
         => Task.FromResult<PacienteDto?>(null);
@@ -186,6 +261,7 @@ public sealed class IntegrationTestAuthHandler : AuthenticationHandler<Authentic
 {
     public const string SchemeName = "IntegrationTest";
     public const string RoleHeader = "X-Test-Role";
+    public const string EmailVerifiedHeader = "X-Test-Email-Verified";
 
     public IntegrationTestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -205,6 +281,12 @@ public sealed class IntegrationTestAuthHandler : AuthenticationHandler<Authentic
             .Select(role => new Claim(ClaimTypes.Role, role.Trim()))
             .ToList();
         claims.Add(new Claim(ClaimTypes.NameIdentifier, "integration-user"));
+        claims.Add(new Claim("sub", "integration-user"));
+        claims.Add(new Claim("email", "integration@example.com"));
+        var emailVerified = Request.Headers.TryGetValue(EmailVerifiedHeader, out var verified)
+            ? verified.ToString()
+            : "true";
+        claims.Add(new Claim("email_verified", emailVerified));
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
         var ticket = new AuthenticationTicket(principal, SchemeName);

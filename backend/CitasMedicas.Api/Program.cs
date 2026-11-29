@@ -52,10 +52,7 @@ if (builder.Environment.IsProduction())
     {
         "MongoDbSettings:ConnectionString",
         "Keycloak:Authority",
-        "Keycloak:Audience",
-        "Keycloak:Realm",
-        "Keycloak:ServiceClientId",
-        "Keycloak:ServiceClientSecret"
+        "Keycloak:Audience"
     };
     var missingSettings = requiredSettings
         .Where(key => string.IsNullOrWhiteSpace(builder.Configuration[key]))
@@ -222,7 +219,6 @@ app.UseExceptionHandler(exceptionHandlerApp =>
         var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
         var statusCode = exception switch
         {
-            KeycloakProvisioningException => StatusCodes.Status503ServiceUnavailable,
             InvalidOperationException => StatusCodes.Status409Conflict,
             ArgumentException => StatusCodes.Status400BadRequest,
             UnauthorizedAccessException => StatusCodes.Status403Forbidden,

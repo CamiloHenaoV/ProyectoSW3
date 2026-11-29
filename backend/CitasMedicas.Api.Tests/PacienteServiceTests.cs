@@ -82,85 +82,67 @@ public class PacienteServiceTests
     }
 
     [Fact]
-    public async Task RegistrarAsync_CreaPacienteYUsuarioConRolEnKeycloak()
+    public async Task CompletarPerfilKeycloakAsync_CreaPacienteSinGuardarContrasena()
     {
         var repository = new FakePacienteRepository();
-        var provisioner = new FakeKeycloakPacienteProvisioner();
-        var service = CrearServicio(repository, provisioner);
-
-        var paciente = await service.RegistrarAsync(new RegistroPacienteRequest(
-            "José Pérez",
-            "1234567890",
-            "3001234567",
-            "jose@gmail.com",
-            "ClaveTest987"));
-
-        Assert.Equal("jose@gmail.com", paciente.Email);
-        Assert.Equal("keycloak-subject", repository.Registros.Single().KeycloakSubjectId);
-        Assert.Equal("1234567890", provisioner.DocumentoCreado);
-        Assert.Equal("ClaveTest987", provisioner.PasswordEnviada);
-    }
-
-    [Fact]
-    public async Task RegistrarAsync_ReintentaRegistroMongoIncompletoConMismaClave()
-    {
-        var pacienteExistente = new Paciente
-        {
-            Id = "paciente-huerfano",
-            Nombre = "José Pérez",
-            DocumentoIdentidad = "1234567890",
-            Email = "jose@gmail.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("ClaveTest987")
-        };
-        var repository = new FakePacienteRepository { Registros = [pacienteExistente] };
-        var provisioner = new FakeKeycloakPacienteProvisioner();
-        var service = CrearServicio(repository, provisioner);
-
-        var paciente = await service.RegistrarAsync(new RegistroPacienteRequest(
-            "José Pérez",
-            "1234567890",
-            "3001234567",
-            "jose@gmail.com",
-            "ClaveTest987"));
-
-        Assert.Equal("paciente-huerfano", paciente.Id);
-        Assert.Equal("keycloak-subject", pacienteExistente.KeycloakSubjectId);
-        Assert.Single(repository.Registros);
-    }
-
-    [Fact]
-    public async Task RegistrarAsync_RechazaReintentoConClaveIncorrecta()
-    {
-        var repository = new FakePacienteRepository
-        {
-            Registros =
-            [
-                new Paciente
-                {
-                    Id = "paciente-huerfano",
-                    Nombre = "José Pérez",
-                    DocumentoIdentidad = "1234567890",
-                    Email = "jose@gmail.com",
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword("ClaveTest987")
-                }
-            ]
-        };
         var service = CrearServicio(repository);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.RegistrarAsync(new RegistroPacienteRequest(
-                "José Pérez",
-                "1234567890",
-                "3001234567",
-                "jose@gmail.com",
-                "otra123clave")));
+        var paciente = await service.CompletarPerfilKeycloakAsync(
+            new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
+            "jose@example.com",
+            "keycloak-subject");
+
+        var guardado = Assert.Single(repository.Registros);
+        Assert.Equal("jose@example.com", paciente.Email);
+        Assert.Equal("keycloak-subject", guardado.KeycloakSubjectId);
+        Assert.Equal(string.Empty, guardado.PasswordHash);
+        Assert.Equal("Paciente", guardado.Rol);
     }
 
-    private static PacienteService CrearServicio(
-        FakePacienteRepository repository,
-        FakeKeycloakPacienteProvisioner? provisioner = null)
-        => new(repository, provisioner ?? new FakeKeycloakPacienteProvisioner(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<PacienteService>.Instance);
+    [Fact]
+    public async Task CompletarPerfilKeycloakAsync_VinculaRegistroPendienteDelMismoCorreoYCedula()
+    {
+        var pendiente = new Paciente
+        {
+            Id = "paciente-pendiente",
+            Nombre = "José Pérez",
+            DocumentoIdentidad = "1234567890",
+            Telefono = "3001234567",
+            Email = "jose@example.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("ClaveTest987")
+        };
+        var repository = new FakePacienteRepository { Registros = [pendiente] };
+        var service = CrearServicio(repository);
+
+        var paciente = await service.CompletarPerfilKeycloakAsync(
+            new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
+            "jose@example.com",
+            "keycloak-subject");
+
+        Assert.Equal("paciente-pendiente", paciente.Id);
+        Assert.Equal("keycloak-subject", pendiente.KeycloakSubjectId);
+        Assert.Equal(string.Empty, pendiente.PasswordHash);
+    }
+
+    [Fact]
+    public async Task CompletarPerfilKeycloakAsync_RechazaVincularCorreoExistenteConOtraCedula()
+    {
+        var pendiente = new Paciente
+        {
+            Id = "paciente-pendiente",
+            DocumentoIdentidad = "1111111111",
+            Email = "jose@example.com"
+        };
+        var service = CrearServicio(new FakePacienteRepository { Registros = [pendiente] });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CompletarPerfilKeycloakAsync(
+                new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "3001234567"),
+                "jose@example.com",
+                "keycloak-subject"));
+    }
+
+    private static PacienteService CrearServicio(FakePacienteRepository repository) => new(repository);
 
     private sealed class FakePacienteRepository : IPacienteRepository
     {
@@ -199,6 +181,31 @@ public class PacienteServiceTests
             paciente.KeycloakSubjectId = subjectId;
             return Task.FromResult(true);
         }
+        public Task<bool> VincularPerfilKeycloakAsync(
+            string pacienteId,
+            string subjectId,
+            string email,
+            string nombre,
+            string documento,
+            string telefono)
+        {
+            var paciente = Registros.Concat(PacientePorDocumento is null ? [] : [PacientePorDocumento])
+                .FirstOrDefault(p => p.Id == pacienteId);
+            if (paciente is null ||
+                paciente.Email != email ||
+                (!string.IsNullOrWhiteSpace(paciente.KeycloakSubjectId) &&
+                 paciente.KeycloakSubjectId != subjectId))
+            {
+                return Task.FromResult(false);
+            }
+
+            paciente.KeycloakSubjectId = subjectId;
+            paciente.PasswordHash = string.Empty;
+            paciente.Nombre = nombre;
+            paciente.DocumentoIdentidad = documento;
+            paciente.Telefono = telefono;
+            return Task.FromResult(true);
+        }
         public Task CreateAsync(Paciente entity)
         {
             Registros.Add(entity);
@@ -208,24 +215,4 @@ public class PacienteServiceTests
         public Task<bool> DeleteAsync(string id) => Task.FromResult(false);
     }
 
-    private sealed class FakeKeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
-    {
-        public string? DocumentoCreado { get; private set; }
-        public string? PasswordEnviada { get; private set; }
-
-        public Task<string> CrearUsuarioAsync(
-            string email,
-            string nombre,
-            string documento,
-            string password,
-            CancellationToken cancellationToken = default)
-        {
-            DocumentoCreado = documento;
-            PasswordEnviada = password;
-            return Task.FromResult("keycloak-subject");
-        }
-
-        public Task EliminarUsuarioAsync(string subjectId, CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
-    }
 }

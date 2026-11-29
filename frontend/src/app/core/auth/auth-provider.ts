@@ -18,6 +18,9 @@ export interface AuthProvider {
   /** Keycloak redirige a su pantalla de login; local valida credenciales con el backend. */
   iniciarSesion(credenciales?: CredencialesLogin): Promise<SesionUsuario | null>;
 
+  /** Redirige a la pantalla de registro hospedada por el proveedor, si está disponible. */
+  iniciarRegistro?(): Promise<void>;
+
   cerrarSesion(): Promise<void>;
 
   /** Token de acceso vigente (renovándolo si hace falta) o null si la sesión expiró. */

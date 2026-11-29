@@ -727,6 +727,26 @@ public class CitaServiceTests
             _paciente.KeycloakSubjectId = subjectId;
             return Task.FromResult(true);
         }
+        public Task<bool> VincularPerfilKeycloakAsync(
+            string pacienteId,
+            string subjectId,
+            string email,
+            string nombre,
+            string documento,
+            string telefono)
+        {
+            if (_paciente?.Id != pacienteId ||
+                _paciente.Email != email ||
+                (_paciente.KeycloakSubjectId is not null && _paciente.KeycloakSubjectId != subjectId))
+                return Task.FromResult(false);
+
+            _paciente.KeycloakSubjectId = subjectId;
+            _paciente.PasswordHash = string.Empty;
+            _paciente.Nombre = nombre;
+            _paciente.DocumentoIdentidad = documento;
+            _paciente.Telefono = telefono;
+            return Task.FromResult(true);
+        }
         public Task CreateAsync(Paciente entity) => Task.CompletedTask;
         public Task<bool> UpdateAsync(string id, Paciente entity) => Task.FromResult(true);
         public Task<bool> DeleteAsync(string id) => Task.FromResult(true);

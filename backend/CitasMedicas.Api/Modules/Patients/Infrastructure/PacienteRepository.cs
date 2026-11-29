@@ -12,6 +12,13 @@ public interface IPacienteRepository : IRepository<Paciente>
     Task<Paciente?> BuscarPorDocumentoExactoAsync(string documento);
     Task<Paciente?> BuscarPorSubjectKeycloakAsync(string subjectId);
     Task<bool> VincularIdentidadKeycloakAsync(string pacienteId, string subjectId);
+    Task<bool> VincularPerfilKeycloakAsync(
+        string pacienteId,
+        string subjectId,
+        string email,
+        string nombre,
+        string documento,
+        string telefono);
 }
 
 public class PacienteRepository : MongoRepository<Paciente>, IPacienteRepository
@@ -50,6 +57,32 @@ public class PacienteRepository : MongoRepository<Paciente>, IPacienteRepository
                 Builders<Paciente>.Filter.Eq(p => p.KeycloakSubjectId, null),
                 Builders<Paciente>.Filter.Eq(p => p.KeycloakSubjectId, string.Empty)));
         var actualizacion = Builders<Paciente>.Update.Set(p => p.KeycloakSubjectId, subjectId);
+        var resultado = await Collection.UpdateOneAsync(filtro, actualizacion);
+        return resultado.MatchedCount > 0;
+    }
+
+    public async Task<bool> VincularPerfilKeycloakAsync(
+        string pacienteId,
+        string subjectId,
+        string email,
+        string nombre,
+        string documento,
+        string telefono)
+    {
+        var filtro = Builders<Paciente>.Filter.And(
+            Builders<Paciente>.Filter.Eq(p => p.Id, pacienteId),
+            Builders<Paciente>.Filter.Eq(p => p.Email, email),
+            Builders<Paciente>.Filter.Or(
+                Builders<Paciente>.Filter.Eq(p => p.KeycloakSubjectId, subjectId),
+                Builders<Paciente>.Filter.Exists(p => p.KeycloakSubjectId, false),
+                Builders<Paciente>.Filter.Eq(p => p.KeycloakSubjectId, null),
+                Builders<Paciente>.Filter.Eq(p => p.KeycloakSubjectId, string.Empty)));
+        var actualizacion = Builders<Paciente>.Update
+            .Set(p => p.KeycloakSubjectId, subjectId)
+            .Set(p => p.PasswordHash, string.Empty)
+            .Set(p => p.Nombre, nombre)
+            .Set(p => p.DocumentoIdentidad, documento)
+            .Set(p => p.Telefono, telefono);
         var resultado = await Collection.UpdateOneAsync(filtro, actualizacion);
         return resultado.MatchedCount > 0;
     }

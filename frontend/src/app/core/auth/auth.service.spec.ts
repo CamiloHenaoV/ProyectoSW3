@@ -21,6 +21,7 @@ describe('AuthService (fachada)', () => {
       usaFormularioPropio: false,
       inicializar: vi.fn().mockResolvedValue(sesion),
       iniciarSesion: vi.fn().mockResolvedValue(sesion),
+      iniciarRegistro: vi.fn().mockResolvedValue(undefined),
       cerrarSesion: vi.fn().mockResolvedValue(undefined),
       obtenerToken: vi.fn().mockResolvedValue('token-123')
     };
@@ -52,6 +53,11 @@ describe('AuthService (fachada)', () => {
     await service.iniciarSesion({ email: 'a@b.co', password: 'x' });
     expect(proveedor.iniciarSesion).toHaveBeenCalledWith({ email: 'a@b.co', password: 'x' });
     expect(service.autenticado()).toBe(true);
+  });
+
+  it('delega el registro hospedado al proveedor', async () => {
+    await service.iniciarRegistro();
+    expect(proveedor.iniciarRegistro).toHaveBeenCalled();
   });
 
   it('cierra y descarta la sesión', async () => {

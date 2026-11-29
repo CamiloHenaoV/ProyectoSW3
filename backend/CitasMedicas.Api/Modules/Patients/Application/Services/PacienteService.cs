@@ -3,85 +3,121 @@ using CitasMedicas.Api.Modules.Patients.Application.Interfaces;
 using CitasMedicas.Api.Modules.Patients.Domain;
 using CitasMedicas.Api.Modules.Patients.Infrastructure;
 using CitasMedicas.Api.Shared.Security;
-using MongoDB.Driver;
 
 namespace CitasMedicas.Api.Modules.Patients.Application.Services;
 
 public class PacienteService : IPacienteService
 {
     private readonly IPacienteRepository _repository;
-    private readonly IKeycloakPacienteProvisioner _keycloakProvisioner;
-    private readonly ILogger<PacienteService> _logger;
 
-    public PacienteService(
-        IPacienteRepository repository,
-        IKeycloakPacienteProvisioner keycloakProvisioner,
-        ILogger<PacienteService> logger)
+    public PacienteService(IPacienteRepository repository)
     {
         _repository = repository;
-        _keycloakProvisioner = keycloakProvisioner;
-        _logger = logger;
     }
 
-    public async Task<PacienteDto> RegistrarAsync(RegistroPacienteRequest request)
+    public async Task<PacienteDto> CompletarPerfilKeycloakAsync(
+        CompletarPerfilPacienteRequest request,
+        string email,
+        string subjectId)
     {
-        if (string.IsNullOrWhiteSpace(request.Nombre))
-            throw new ArgumentException("El nombre es obligatorio.");
+        if (request is null)
+            throw new ArgumentNullException(nameof(request));
 
-        if (string.IsNullOrWhiteSpace(request.Email) ||
-            !System.Net.Mail.MailAddress.TryCreate(request.Email.Trim(), out _))
-            throw new ArgumentException("El email es obligatorio.");
+        if (string.IsNullOrWhiteSpace(subjectId))
+            throw new ArgumentException("La identidad de Keycloak es obligatoria.");
 
-        if (string.IsNullOrWhiteSpace(request.DocumentoIdentidad) ||
-            request.DocumentoIdentidad.Trim().Length is < 5 or > 12 ||
-            !request.DocumentoIdentidad.Trim().All(char.IsDigit))
-        {
+        if (string.IsNullOrWhiteSpace(email) ||
+            !System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _))
+            throw new ArgumentException("El correo verificado de Keycloak no es válido.");
+
+        if (string.IsNullOrWhiteSpace(request.Nombre) || request.Nombre.Trim().Length < 3)
+            throw new ArgumentException("Escribe tu nombre completo.");
+
+        if (string.IsNullOrWhiteSpace(request.DocumentoIdentidad))
+            throw new ArgumentException("La cédula es obligatoria.");
+
+        var documento = request.DocumentoIdentidad.Trim();
+        if (documento.Length is < 5 or > 12 || !documento.All(char.IsDigit))
             throw new ArgumentException("La cédula debe tener entre 5 y 12 dígitos.");
-        }
 
         if (string.IsNullOrWhiteSpace(request.Telefono))
             throw new ArgumentException("El teléfono es obligatorio.");
 
-        if (string.IsNullOrWhiteSpace(request.Password) ||
-            request.Password.Length < 8 ||
-            !request.Password.Any(char.IsLetter) ||
-            !request.Password.Any(char.IsDigit))
-        {
-            throw new ArgumentException("La contraseña debe tener al menos 8 caracteres, con letras y números.");
-        }
+        var telefono = request.Telefono.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(
+                telefono,
+                @"^\+?\d{7,15}$"))
+            throw new ArgumentException("Escribe un teléfono de 7 a 15 dígitos.");
 
-        var email = request.Email.Trim().ToLowerInvariant();
-        var existente = await _repository.BuscarPorEmailAsync(email);
-        if (existente is not null)
+        email = email.Trim().ToLowerInvariant();
+        var nombre = request.Nombre.Trim();
+        var pacientePorSubject = await _repository.BuscarPorSubjectKeycloakAsync(subjectId);
+        if (pacientePorSubject is not null)
         {
-            if (existente.Rol != Roles.Paciente ||
-                !string.IsNullOrWhiteSpace(existente.KeycloakSubjectId) ||
-                !BCrypt.Net.BCrypt.Verify(request.Password, existente.PasswordHash))
+            if (pacientePorSubject.Rol != Roles.Paciente ||
+                !string.Equals(pacientePorSubject.Email, email, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("La identidad de Keycloak ya está vinculada a otro correo.");
+
+            var pacientePorDocumento = await _repository.BuscarPorDocumentoExactoAsync(documento);
+            if (pacientePorDocumento is not null && pacientePorDocumento.Id != pacientePorSubject.Id)
+                throw new InvalidOperationException("Ya existe una cuenta con esa cédula.");
+
+            if (!await _repository.VincularPerfilKeycloakAsync(
+                    pacientePorSubject.Id,
+                    subjectId,
+                    email,
+                    nombre,
+                    documento,
+                    telefono))
             {
-                throw new InvalidOperationException("Ya existe una cuenta con ese correo.");
+                throw new InvalidOperationException("No fue posible actualizar el perfil del paciente.");
             }
 
-            return await ProvisionarCuentaKeycloakAsync(existente, request.Password);
+            return CrearDto(pacientePorSubject, subjectId, nombre, documento, telefono);
         }
 
-        var documento = request.DocumentoIdentidad.Trim();
+        var pacientePorEmail = await _repository.BuscarPorEmailAsync(email);
+        if (pacientePorEmail is not null)
+        {
+            if (pacientePorEmail.Rol != Roles.Paciente ||
+                !string.IsNullOrWhiteSpace(pacientePorEmail.KeycloakSubjectId) ||
+                (!string.IsNullOrWhiteSpace(pacientePorEmail.DocumentoIdentidad) &&
+                 pacientePorEmail.DocumentoIdentidad != documento))
+            {
+                throw new InvalidOperationException("El correo o la cédula ya están asociados a otra cuenta.");
+            }
+
+            if (!await _repository.VincularPerfilKeycloakAsync(
+                    pacientePorEmail.Id,
+                    subjectId,
+                    email,
+                    nombre,
+                    documento,
+                    telefono))
+            {
+                throw new InvalidOperationException("No fue posible vincular el perfil con la cuenta de Keycloak.");
+            }
+
+            return CrearDto(pacientePorEmail, subjectId, nombre, documento, telefono);
+        }
+
         var pacienteConDocumento = await _repository.BuscarPorDocumentoExactoAsync(documento);
         if (pacienteConDocumento is not null)
             throw new InvalidOperationException("Ya existe una cuenta con esa cédula.");
 
         var paciente = new Paciente
         {
-            Nombre = request.Nombre.Trim(),
+            Nombre = nombre,
             DocumentoIdentidad = documento,
-            Telefono = request.Telefono.Trim(),
+            Telefono = telefono,
             Email = email,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+            KeycloakSubjectId = subjectId,
+            PasswordHash = string.Empty,
             Rol = Roles.Paciente
         };
-
         await _repository.CreateAsync(paciente);
 
-        return await ProvisionarCuentaKeycloakAsync(paciente, request.Password);
+        return CrearDto(paciente, subjectId, nombre, documento, telefono);
     }
 
     public async Task<PacienteDto?> ObtenerPorIdAsync(string id)
@@ -138,37 +174,23 @@ public class PacienteService : IPacienteService
             .ToList();
     }
 
-    private async Task<PacienteDto> ProvisionarCuentaKeycloakAsync(Paciente paciente, string password)
+    private static PacienteDto CrearDto(
+        Paciente paciente,
+        string subjectId,
+        string nombre,
+        string documento,
+        string telefono)
     {
-        var subjectId = await _keycloakProvisioner.CrearUsuarioAsync(
-            paciente.Email,
-            paciente.Nombre,
-            paciente.DocumentoIdentidad,
-            password);
-
-        if (!await _repository.VincularIdentidadKeycloakAsync(paciente.Id, subjectId))
-        {
-            try
-            {
-                await _keycloakProvisioner.EliminarUsuarioAsync(subjectId);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(
-                    exception,
-                    "No fue posible revertir el usuario {SubjectId} tras fallar su vinculación.",
-                    subjectId);
-            }
-
-            throw new InvalidOperationException("No fue posible asociar la cuenta con el paciente registrado.");
-        }
-
+        paciente.Nombre = nombre;
+        paciente.DocumentoIdentidad = documento;
+        paciente.Telefono = telefono;
+        paciente.PasswordHash = string.Empty;
         paciente.KeycloakSubjectId = subjectId;
         return new PacienteDto(
             paciente.Id,
-            paciente.Nombre,
-            paciente.DocumentoIdentidad,
-            paciente.Telefono,
+            nombre,
+            documento,
+            telefono,
             paciente.Email);
     }
 }

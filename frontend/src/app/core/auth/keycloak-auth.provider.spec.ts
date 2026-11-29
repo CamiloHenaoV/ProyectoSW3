@@ -13,6 +13,7 @@ describe('KeycloakAuthProvider (adaptador)', () => {
     cliente = {
       init: vi.fn().mockResolvedValue(true),
       login: vi.fn().mockResolvedValue(undefined),
+      register: vi.fn().mockResolvedValue(undefined),
       logout: vi.fn().mockResolvedValue(undefined),
       updateToken: vi.fn().mockResolvedValue(false),
       token: 'access-token',
@@ -73,5 +74,12 @@ describe('KeycloakAuthProvider (adaptador)', () => {
     expect(cliente.login).toHaveBeenCalledWith({ redirectUri: 'http://localhost:4200/login' });
     await proveedor.cerrarSesion();
     expect(cliente.logout).toHaveBeenCalledWith({ redirectUri: 'http://localhost:4200/login' });
+  });
+
+  it('redirige al registro hospedado y vuelve a completar el perfil', async () => {
+    await crear().iniciarRegistro();
+    expect(cliente.register).toHaveBeenCalledWith({
+      redirectUri: 'http://localhost:4200/registro/perfil'
+    });
   });
 });

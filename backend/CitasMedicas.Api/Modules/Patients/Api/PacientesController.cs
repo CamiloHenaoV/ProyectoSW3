@@ -30,15 +30,29 @@ public class PacientesController : ControllerBase
     }
 
     [HttpPost("registro")]
-    [AllowAnonymous]
-    public async Task<ActionResult<PacienteDto>> Registrar([FromBody] RegistroPacienteRequest request)
+    [Authorize(Roles = Roles.Paciente)]
+    public async Task<ActionResult<PacienteDto>> CompletarPerfil(
+        [FromBody] CompletarPerfilPacienteRequest request)
     {
         if (request is null)
             return BadRequest(new { mensaje = "La solicitud es obligatoria." });
 
+        var subjectId = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var email = User.FindFirstValue("email") ?? User.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(subjectId) || string.IsNullOrWhiteSpace(email))
+            return Unauthorized(new { mensaje = "La cuenta de Keycloak no incluye una identidad y correo válidos." });
+
+        if (!bool.TryParse(User.FindFirstValue("email_verified"), out var emailVerified) || !emailVerified)
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { mensaje = "Verifica tu correo electrónico en Keycloak antes de completar el perfil." });
+
         try
         {
-            var paciente = await _pacienteService.RegistrarAsync(request);
+            var paciente = await _pacienteService.CompletarPerfilKeycloakAsync(
+                request,
+                email,
+                subjectId);
             return Ok(paciente);
         }
         catch (InvalidOperationException ex)
@@ -48,10 +62,6 @@ public class PacientesController : ControllerBase
         catch (ArgumentException ex)
         {
             return BadRequest(new { mensaje = ex.Message });
-        }
-        catch (KeycloakProvisioningException ex)
-        {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { mensaje = ex.Message });
         }
     }
 

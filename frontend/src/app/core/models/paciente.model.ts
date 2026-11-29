@@ -1,9 +1,7 @@
-export interface RegistroPacienteRequest {
+export interface CompletarPerfilPacienteRequest {
   nombre: string;
   documentoIdentidad: string;
   telefono: string;
-  email: string;
-  password: string;
 }
 
 export interface Paciente {
