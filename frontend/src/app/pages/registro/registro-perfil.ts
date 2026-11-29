@@ -62,7 +62,7 @@ export class RegistroPerfilPage {
         this.esError.set(true);
         this.mensaje.set(mensajeDeError(
           error,
-          'No fue posible guardar el perfil. Verifica tu correo en Keycloak e intenta de nuevo.'
+          'No fue posible guardar el perfil. Verifica los datos e intenta de nuevo.'
         ));
       }
     });

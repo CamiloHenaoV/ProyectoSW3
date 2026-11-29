@@ -42,17 +42,15 @@ public class PacientesController : ControllerBase
         if (string.IsNullOrWhiteSpace(subjectId) || string.IsNullOrWhiteSpace(email))
             return Unauthorized(new { mensaje = "La cuenta de Keycloak no incluye una identidad y correo válidos." });
 
-        if (!bool.TryParse(User.FindFirstValue("email_verified"), out var emailVerified) || !emailVerified)
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new { mensaje = "Verifica tu correo electrónico en Keycloak antes de completar el perfil." });
+        var emailVerified = bool.TryParse(User.FindFirstValue("email_verified"), out var verified) && verified;
 
         try
         {
             var paciente = await _pacienteService.CompletarPerfilKeycloakAsync(
                 request,
                 email,
-                subjectId);
+                subjectId,
+                emailVerified);
             return Ok(paciente);
         }
         catch (InvalidOperationException ex)

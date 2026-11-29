@@ -190,7 +190,7 @@ dotnet run --launch-profile http
 
 En desarrollo, la API valida los JWT con el realm Keycloak `piedrazul` (`http://localhost:8080/realms/piedrazul`) y la audiencia `piedrazul-api`, valores configurados en `appsettings.Development.json`. El registro usa la pantalla hospedada de Keycloak; el backend no necesita un secreto de cliente para crear usuarios.
 
-Para Cloud-IAM, activa **User registration** y **Verify email** en el realm `piedrazul-keycloak`, agrega el rol de realm `Paciente` a los roles predeterminados y confirma que el scope `email` esté asignado al cliente como predeterminado para incluir `email_verified` en el token. Así, los usuarios nuevos podrán completar su perfil con el token de Keycloak y la API vinculará el `sub` verificado con MongoDB. El cliente `piedrazul-frontend` debe permitir los callbacks `https://proyecto-sw-3-dusky.vercel.app/registro/perfil` y `http://localhost:4200/registro/perfil` durante desarrollo.
+Para Cloud-IAM, activa **User registration** y desactiva **Verify email** en el realm `piedrazul-keycloak`. Agrega el rol de realm `Paciente` a los roles predeterminados y confirma que el scope `email` esté asignado al cliente como predeterminado. Los usuarios podrán completar un perfil nuevo con su sesión de Keycloak sin recibir un correo de verificación. Por seguridad, un perfil MongoDB existente o pendiente solo se vincula cuando el correo de Keycloak está verificado; de lo contrario, la API rechaza esa vinculación. En `Clients → piedrazul-frontend → Settings → Valid redirect URIs`, permite `https://proyecto-sw-3-dusky.vercel.app/login`, `https://proyecto-sw-3-dusky.vercel.app/registro/perfil` y `https://proyecto-sw-3-dusky.vercel.app/silent-check-sso.html`; para desarrollo agrega las rutas equivalentes con `http://localhost:4200`.
 
 Si `Keycloak:Authority` no está configurado, la API usa el esquema JWT local del primer corte y requiere `JwtSettings:Key` de al menos 32 caracteres.
 
@@ -246,7 +246,7 @@ Todas las rutas cuelgan de /api. Salvo las rutas públicas, requieren el encabez
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | POST | /auth/login | Público | Inicio de sesión y emisión del JWT |
-| POST | /pacientes/registro | Paciente autenticado con correo verificado | Completa el perfil de paciente vinculado al `sub` de Keycloak |
+| POST | /pacientes/registro | Paciente autenticado | Completa un perfil nuevo o vincula un perfil existente con correo verificado |
 | GET | /pacientes/{id} | Autenticado | Consulta de datos del paciente |
 | GET | /medicos | Autenticado | Lista de médicos y terapistas activos |
 | GET | /medicos?incluirInactivos=true | Administrador | Lista todos los médicos y terapistas |

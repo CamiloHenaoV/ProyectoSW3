@@ -188,7 +188,8 @@ public class CitasControllerTests
         public Task<PacienteDto> CompletarPerfilKeycloakAsync(
             CompletarPerfilPacienteRequest request,
             string email,
-            string subjectId)
+            string subjectId,
+            bool emailVerified)
             => Task.FromResult(new PacienteDto("", "", "", "", ""));
 
         public Task<PacienteDto?> ObtenerPorIdAsync(string id)

@@ -69,7 +69,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
     }
 
     [Fact]
-    public async Task CompletarPerfil_ExigePacienteAutenticadoYCorreoVerificado()
+    public async Task CompletarPerfil_ExigePacienteAutenticado()
     {
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
@@ -88,7 +88,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
     }
 
     [Fact]
-    public async Task CompletarPerfil_RechazaCorreoNoVerificado()
+    public async Task CompletarPerfil_AceptaRegistroNuevoConCorreoNoVerificado()
     {
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
@@ -101,7 +101,8 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
 
         using var response = await client.SendAsync(request);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(_factory.PacienteService.UltimoCorreoVerificado);
     }
 
     [Fact]
@@ -141,6 +142,7 @@ public sealed class CitasApiFactory : WebApplicationFactory<Program>
     private readonly string? _originalJwtKey;
 
     public RecordingCitaService CitaService { get; } = new();
+    public FakePacienteService PacienteService { get; } = new();
 
     public CitasApiFactory()
     {
@@ -159,7 +161,7 @@ public sealed class CitasApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<ICitaService>();
             services.AddSingleton<ICitaService>(CitaService);
             services.RemoveAll<IPacienteService>();
-            services.AddSingleton<IPacienteService, FakePacienteService>();
+            services.AddSingleton<IPacienteService>(PacienteService);
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = IntegrationTestAuthHandler.SchemeName;
@@ -236,16 +238,22 @@ public sealed class RecordingCitaService : ICitaService
 
 public sealed class FakePacienteService : IPacienteService
 {
+    public bool UltimoCorreoVerificado { get; private set; }
+
     public Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
         string email,
-        string subjectId)
-        => Task.FromResult(new PacienteDto(
+        string subjectId,
+        bool emailVerified)
+    {
+        UltimoCorreoVerificado = emailVerified;
+        return Task.FromResult(new PacienteDto(
             "integration-paciente",
             request.Nombre,
             request.DocumentoIdentidad,
             request.Telefono,
             email));
+    }
 
     public Task<PacienteDto?> ObtenerPorIdAsync(string id)
         => Task.FromResult<PacienteDto?>(null);

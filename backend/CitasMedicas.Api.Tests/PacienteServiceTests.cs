@@ -90,13 +90,30 @@ public class PacienteServiceTests
         var paciente = await service.CompletarPerfilKeycloakAsync(
             new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
             "jose@example.com",
-            "keycloak-subject");
+            "keycloak-subject",
+            emailVerified: true);
 
         var guardado = Assert.Single(repository.Registros);
         Assert.Equal("jose@example.com", paciente.Email);
         Assert.Equal("keycloak-subject", guardado.KeycloakSubjectId);
         Assert.Equal(string.Empty, guardado.PasswordHash);
         Assert.Equal("Paciente", guardado.Rol);
+    }
+
+    [Fact]
+    public async Task CompletarPerfilKeycloakAsync_CreaPacienteNuevoConCorreoNoVerificado()
+    {
+        var repository = new FakePacienteRepository();
+        var service = CrearServicio(repository);
+
+        var paciente = await service.CompletarPerfilKeycloakAsync(
+            new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
+            "jose@example.com",
+            "keycloak-subject",
+            emailVerified: false);
+
+        Assert.Equal("jose@example.com", paciente.Email);
+        Assert.Equal("keycloak-subject", Assert.Single(repository.Registros).KeycloakSubjectId);
     }
 
     [Fact]
@@ -117,11 +134,36 @@ public class PacienteServiceTests
         var paciente = await service.CompletarPerfilKeycloakAsync(
             new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
             "jose@example.com",
-            "keycloak-subject");
+            "keycloak-subject",
+            emailVerified: true);
 
         Assert.Equal("paciente-pendiente", paciente.Id);
         Assert.Equal("keycloak-subject", pendiente.KeycloakSubjectId);
         Assert.Equal(string.Empty, pendiente.PasswordHash);
+    }
+
+    [Fact]
+    public async Task CompletarPerfilKeycloakAsync_NoVinculaRegistroExistenteConCorreoNoVerificado()
+    {
+        var pendiente = new Paciente
+        {
+            Id = "paciente-pendiente",
+            DocumentoIdentidad = "1234567890",
+            Email = "jose@example.com",
+            PasswordHash = "hash-existente"
+        };
+        var service = CrearServicio(new FakePacienteRepository { Registros = [pendiente] });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CompletarPerfilKeycloakAsync(
+                new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "3001234567"),
+                "jose@example.com",
+                "keycloak-subject",
+                emailVerified: false));
+
+        Assert.Contains("verifica el correo", error.Message.ToLowerInvariant());
+        Assert.Null(pendiente.KeycloakSubjectId);
+        Assert.Equal("hash-existente", pendiente.PasswordHash);
     }
 
     [Fact]
@@ -139,7 +181,8 @@ public class PacienteServiceTests
             service.CompletarPerfilKeycloakAsync(
                 new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "3001234567"),
                 "jose@example.com",
-                "keycloak-subject"));
+                "keycloak-subject",
+                emailVerified: true));
     }
 
     private static PacienteService CrearServicio(FakePacienteRepository repository) => new(repository);

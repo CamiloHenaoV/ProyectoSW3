@@ -7,7 +7,8 @@ public interface IPacienteService
     Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
         string email,
-        string subjectId);
+        string subjectId,
+        bool emailVerified);
     Task<PacienteDto?> ObtenerPorIdAsync(string id);
     Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string documento, string subjectId);
     Task<List<PacienteResumenDto>> BuscarPorDocumentoAsync(string prefijo, int limite);

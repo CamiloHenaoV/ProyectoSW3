@@ -18,7 +18,8 @@ public class PacienteService : IPacienteService
     public async Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
         string email,
-        string subjectId)
+        string subjectId,
+        bool emailVerified)
     {
         if (request is null)
             throw new ArgumentNullException(nameof(request));
@@ -28,7 +29,7 @@ public class PacienteService : IPacienteService
 
         if (string.IsNullOrWhiteSpace(email) ||
             !System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _))
-            throw new ArgumentException("El correo verificado de Keycloak no es válido.");
+            throw new ArgumentException("El correo de Keycloak no es válido.");
 
         if (string.IsNullOrWhiteSpace(request.Nombre) || request.Nombre.Trim().Length < 3)
             throw new ArgumentException("Escribe tu nombre completo.");
@@ -79,6 +80,10 @@ public class PacienteService : IPacienteService
         var pacientePorEmail = await _repository.BuscarPorEmailAsync(email);
         if (pacientePorEmail is not null)
         {
+            if (!emailVerified)
+                throw new InvalidOperationException(
+                    "Para vincular un perfil existente, verifica el correo electrónico de Keycloak.");
+
             if (pacientePorEmail.Rol != Roles.Paciente ||
                 !string.IsNullOrWhiteSpace(pacientePorEmail.KeycloakSubjectId) ||
                 (!string.IsNullOrWhiteSpace(pacientePorEmail.DocumentoIdentidad) &&
