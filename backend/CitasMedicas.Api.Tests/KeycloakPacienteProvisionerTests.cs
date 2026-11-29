@@ -78,6 +78,8 @@ public sealed class KeycloakPacienteProvisionerTests
         Assert.Contains("HTTP 401", diagnostic);
         Assert.Contains("invalid_token", diagnostic);
         Assert.Contains("\"azp\":\"piedrazul-api\"", diagnostic);
+        Assert.Contains("\"header_typ\":\"JWT\"", diagnostic);
+        Assert.Contains("\"payload_typ\":\"Bearer\"", diagnostic);
         Assert.Contains("\"manage-users\"", diagnostic);
         Assert.DoesNotContain("sensitive-subject", diagnostic);
         Assert.DoesNotContain(token, diagnostic);
@@ -103,9 +105,9 @@ public sealed class KeycloakPacienteProvisionerTests
                 .Replace('+', '-')
                 .Replace('/', '_');
 
-        var header = Encode("""{"alg":"RS256","typ":"Bearer"}""");
+        var header = Encode("""{"alg":"RS256","typ":"JWT"}""");
         var payload = Encode(
-            """{"iss":"https://lemur-17.cloud-iam.com/auth/realms/piedrazul-keycloak","aud":["realm-management"],"azp":"piedrazul-api","sub":"sensitive-subject","resource_access":{"realm-management":{"roles":["manage-users","view-users","query-users"]}}}""");
+            """{"iss":"https://lemur-17.cloud-iam.com/auth/realms/piedrazul-keycloak","aud":["realm-management"],"azp":"piedrazul-api","typ":"Bearer","sub":"sensitive-subject","resource_access":{"realm-management":{"roles":["manage-users","view-users","query-users"]}}}""");
         return $"{header}.{payload}.signature";
     }
 

@@ -198,7 +198,8 @@ public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
                 iss = ObtenerElemento(payload, "iss"),
                 aud = ObtenerElemento(payload, "aud"),
                 azp = ObtenerElemento(payload, "azp"),
-                typ = ObtenerElemento(header, "typ"),
+                header_typ = ObtenerElemento(header, "typ"),
+                payload_typ = ObtenerElemento(payload, "typ"),
                 resource_access = ObtenerElemento(payload, "resource_access")
             });
 
