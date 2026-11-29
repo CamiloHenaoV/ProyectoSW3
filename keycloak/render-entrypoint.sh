@@ -10,8 +10,9 @@ fi
 
 case "$DATABASE_URL" in
   postgresql://*) database_url="${DATABASE_URL#postgresql://}" ;;
+  postgres://*) database_url="${DATABASE_URL#postgres://}" ;;
   *)
-    echo "DATABASE_URL must use the postgresql:// scheme" >&2
+    echo "DATABASE_URL must use the postgres:// or postgresql:// scheme" >&2
     exit 1
     ;;
 esac
@@ -23,21 +24,21 @@ database="${address#*/}"
 database="${database%%\?*}"
 username="${credentials%%:*}"
 password="${credentials#*:}"
-host="${host_port%%:*}"
-port="${host_port#*:}"
+case "$host_port" in
+  *:*)
+    host="${host_port%%:*}"
+    port="${host_port#*:}"
+    ;;
+  *)
+    host="$host_port"
+    port=5432
+    ;;
+esac
 
 case "$credentials" in
   *:*) ;;
   *)
     echo "DATABASE_URL must include a username and password" >&2
-    exit 1
-    ;;
-esac
-
-case "$host_port" in
-  *:*) ;;
-  *)
-    echo "DATABASE_URL must include a database port" >&2
     exit 1
     ;;
 esac
