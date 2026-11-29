@@ -44,7 +44,7 @@ services:
       - key: Keycloak__Audience
         value: piedrazul-api
       - key: Keycloak__Realm
-        value: piedrazul
+        value: piedrazul-keycloak
       - key: Keycloak__ServiceClientId
         value: piedrazul-api
       - key: Keycloak__ServiceClientSecret

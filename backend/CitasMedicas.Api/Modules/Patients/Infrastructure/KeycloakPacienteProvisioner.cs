@@ -36,7 +36,7 @@ public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
         var http = _httpClientFactory.CreateClient();
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var adminUrl = $"{authority.GetLeftPart(UriPartial.Authority)}/admin/realms/{Uri.EscapeDataString(realm)}";
+        var adminUrl = ObtenerAdminUrl(authority, realm);
         var nombrePartes = nombre.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         using var respuestaCreacion = await http.PostAsJsonAsync(
             $"{adminUrl}/users",
@@ -109,7 +109,7 @@ public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
         var http = _httpClientFactory.CreateClient();
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        var adminUrl = $"{authority.GetLeftPart(UriPartial.Authority)}/admin/realms/{Uri.EscapeDataString(realm)}";
+        var adminUrl = ObtenerAdminUrl(authority, realm);
         using var respuesta = await http.DeleteAsync(
             $"{adminUrl}/users/{Uri.EscapeDataString(subjectId)}",
             cancellationToken);
@@ -163,6 +163,20 @@ public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
         }
 
         return (authority, realm, clientId, clientSecret);
+    }
+
+    private static string ObtenerAdminUrl(Uri authority, string realm)
+    {
+        var realmPath = $"/realms/{Uri.EscapeDataString(realm)}";
+        var authorityPath = authority.AbsolutePath.TrimEnd('/');
+        if (!authorityPath.EndsWith(realmPath, StringComparison.Ordinal))
+        {
+            throw new KeycloakProvisioningException(
+                "La autoridad de Keycloak debe terminar con la ruta /realms/{realm}.");
+        }
+
+        var keycloakBasePath = authorityPath[..^realmPath.Length];
+        return $"{authority.GetLeftPart(UriPartial.Authority)}{keycloakBasePath}/admin/realms/{Uri.EscapeDataString(realm)}";
     }
 
     private static string ObtenerIdDesdeLocation(Uri? location)
