@@ -10,6 +10,7 @@ namespace CitasMedicas.Api.Modules.Patients.Infrastructure;
 public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private const int MaxDiagnosticLength = 2048;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<KeycloakPacienteProvisioner> _logger;
@@ -56,6 +57,20 @@ public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
             },
             JsonOptions,
             cancellationToken);
+
+        if (respuestaCreacion.StatusCode != HttpStatusCode.Created &&
+            respuestaCreacion.StatusCode != HttpStatusCode.Conflict)
+        {
+            var wwwAuth = respuestaCreacion.Headers.WwwAuthenticate.ToString();
+            var errorBody = await respuestaCreacion.Content.ReadAsStringAsync(cancellationToken);
+
+            _logger.LogError(
+                "Keycloak Admin API falló con HTTP {StatusCode}. WWW-Authenticate: {WwwAuth} | Body: {ErrorBody} | TokenClaims: {JwtClaims}",
+                (int)respuestaCreacion.StatusCode,
+                LimitarDiagnostico(wwwAuth, "<vacío>"),
+                LimitarDiagnostico(errorBody, "<vacío>"),
+                ExtraerClaimsJwtSeguros(token));
+        }
 
         if (respuestaCreacion.StatusCode == HttpStatusCode.Conflict)
             throw new InvalidOperationException("Ya existe una cuenta con ese correo en el sistema de identidad.");
@@ -163,6 +178,63 @@ public sealed class KeycloakPacienteProvisioner : IKeycloakPacienteProvisioner
         }
 
         return (authority, realm, clientId, clientSecret);
+    }
+
+    private static string ExtraerClaimsJwtSeguros(string jwt)
+    {
+        var partes = jwt.Split('.');
+        if (partes.Length != 3)
+            return "JWT malformado";
+
+        try
+        {
+            using var headerDocument = JsonDocument.Parse(DecodificarBase64Url(partes[0]));
+            using var payloadDocument = JsonDocument.Parse(DecodificarBase64Url(partes[1]));
+            var header = headerDocument.RootElement;
+            var payload = payloadDocument.RootElement;
+
+            var diagnostics = JsonSerializer.Serialize(new
+            {
+                iss = ObtenerElemento(payload, "iss"),
+                aud = ObtenerElemento(payload, "aud"),
+                azp = ObtenerElemento(payload, "azp"),
+                typ = ObtenerElemento(header, "typ"),
+                resource_access = ObtenerElemento(payload, "resource_access")
+            });
+
+            return LimitarDiagnostico(diagnostics, "Claims no disponibles");
+        }
+        catch (FormatException)
+        {
+            return "JWT malformado: base64url inválido";
+        }
+        catch (JsonException)
+        {
+            return "JWT malformado: JSON inválido";
+        }
+    }
+
+    private static byte[] DecodificarBase64Url(string value)
+    {
+        var payload = value.Replace('-', '+').Replace('_', '/');
+        payload += new string('=', (4 - payload.Length % 4) % 4);
+        return Convert.FromBase64String(payload);
+    }
+
+    private static object ObtenerElemento(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var property)
+            ? property.Clone()
+            : "n/a";
+
+    private static string LimitarDiagnostico(string? value, string emptyValue)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return emptyValue;
+
+        var singleLine = value.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return singleLine.Length <= MaxDiagnosticLength
+            ? singleLine
+            : $"{singleLine[..MaxDiagnosticLength]}...";
     }
 
     private static string ObtenerAdminUrl(Uri authority, string realm)
