@@ -195,7 +195,7 @@ public class CitasControllerTests
         public Task<PacienteDto?> ObtenerPorIdAsync(string id)
             => Task.FromResult<PacienteDto?>(null);
 
-        public Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string documento, string subjectId)
+        public Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string subjectId)
             => Task.FromResult(pacienteResuelto);
 
         public Task<List<PacienteResumenDto>> BuscarPorDocumentoAsync(string prefijo, int limite)

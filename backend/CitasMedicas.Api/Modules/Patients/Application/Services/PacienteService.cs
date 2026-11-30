@@ -136,20 +136,13 @@ public class PacienteService : IPacienteService
             paciente.Email);
     }
 
-    public async Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string documento, string subjectId)
+    public async Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string subjectId)
     {
-        if (string.IsNullOrWhiteSpace(documento) || string.IsNullOrWhiteSpace(subjectId))
+        if (string.IsNullOrWhiteSpace(subjectId))
             return null;
 
-        var paciente = await _repository.BuscarPorDocumentoExactoAsync(documento.Trim());
-        if (paciente is null ||
-            (!string.IsNullOrWhiteSpace(paciente.KeycloakSubjectId) &&
-             !string.Equals(paciente.KeycloakSubjectId, subjectId, StringComparison.Ordinal)))
-        {
-            return null;
-        }
-
-        if (!await _repository.VincularIdentidadKeycloakAsync(paciente.Id, subjectId))
+        var paciente = await _repository.BuscarPorSubjectKeycloakAsync(subjectId);
+        if (paciente is null || paciente.Rol != Roles.Paciente)
             return null;
 
         return new PacienteDto(

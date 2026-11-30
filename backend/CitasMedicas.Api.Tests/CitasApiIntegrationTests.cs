@@ -69,6 +69,22 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
     }
 
     [Fact]
+    public async Task MisCitas_SinCitasDevuelveListaVaciaConIdentidadKeycloakVinculada()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/citas/mis-citas");
+        request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Paciente);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var citas = await response.Content.ReadFromJsonAsync<List<CitaListadoDto>>();
+        Assert.NotNull(citas);
+        Assert.Empty(citas);
+        Assert.Equal("integration-user", _factory.PacienteService.UltimoSubjectId);
+    }
+
+    [Fact]
     public async Task CompletarPerfil_ExigePacienteAutenticado()
     {
         using var client = _factory.CreateClient();
@@ -239,6 +255,7 @@ public sealed class RecordingCitaService : ICitaService
 public sealed class FakePacienteService : IPacienteService
 {
     public bool UltimoCorreoVerificado { get; private set; }
+    public string? UltimoSubjectId { get; private set; }
 
     public Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
@@ -258,8 +275,16 @@ public sealed class FakePacienteService : IPacienteService
     public Task<PacienteDto?> ObtenerPorIdAsync(string id)
         => Task.FromResult<PacienteDto?>(null);
 
-    public Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string documento, string subjectId)
-        => Task.FromResult<PacienteDto?>(null);
+    public Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string subjectId)
+    {
+        UltimoSubjectId = subjectId;
+        return Task.FromResult<PacienteDto?>(new PacienteDto(
+            "integration-paciente",
+            "Paciente de prueba",
+            "1061234567",
+            "3001234567",
+            "integration@example.com"));
+    }
 
     public Task<List<PacienteResumenDto>> BuscarPorDocumentoAsync(string prefijo, int limite)
         => Task.FromResult(new List<PacienteResumenDto>());

@@ -53,18 +53,20 @@ public class PacienteServiceTests
     }
 
     [Fact]
-    public async Task ResolverIdentidadKeycloakAsync_VinculaPacienteExistenteConSubject()
+    public async Task ResolverIdentidadKeycloakAsync_EncuentraPacientePorSubject()
     {
         var paciente = new Paciente
         {
             Id = "paciente-1",
             Nombre = "Ana López",
-            DocumentoIdentidad = "1234567890"
+            DocumentoIdentidad = "1234567890",
+            KeycloakSubjectId = "keycloak-subject",
+            Rol = "Paciente"
         };
         var repository = new FakePacienteRepository { PacientePorDocumento = paciente };
         var service = CrearServicio(repository);
 
-        var resultado = await service.ResolverIdentidadKeycloakAsync("1234567890", "keycloak-subject");
+        var resultado = await service.ResolverIdentidadKeycloakAsync("keycloak-subject");
 
         Assert.NotNull(resultado);
         Assert.Equal(paciente.Id, resultado.Id);
@@ -76,7 +78,7 @@ public class PacienteServiceTests
     {
         var service = CrearServicio(new FakePacienteRepository());
 
-        var resultado = await service.ResolverIdentidadKeycloakAsync("1234567890", "keycloak-subject");
+        var resultado = await service.ResolverIdentidadKeycloakAsync("keycloak-subject");
 
         Assert.Null(resultado);
     }

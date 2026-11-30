@@ -10,6 +10,6 @@ public interface IPacienteService
         string subjectId,
         bool emailVerified);
     Task<PacienteDto?> ObtenerPorIdAsync(string id);
-    Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string documento, string subjectId);
+    Task<PacienteDto?> ResolverIdentidadKeycloakAsync(string subjectId);
     Task<List<PacienteResumenDto>> BuscarPorDocumentoAsync(string prefijo, int limite);
 }

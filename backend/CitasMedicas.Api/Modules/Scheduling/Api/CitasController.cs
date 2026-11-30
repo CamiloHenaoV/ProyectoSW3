@@ -145,10 +145,9 @@ public class CitasController : ControllerBase
     private Task<CitasMedicas.Api.Modules.Patients.Application.Dtos.PacienteDto?> ResolverPacienteAutenticadoAsync()
     {
         var subjectId = ObtenerSubjectId();
-        var documento = User.FindFirstValue("documento");
-        return string.IsNullOrWhiteSpace(subjectId) || string.IsNullOrWhiteSpace(documento)
+        return string.IsNullOrWhiteSpace(subjectId)
             ? Task.FromResult<CitasMedicas.Api.Modules.Patients.Application.Dtos.PacienteDto?>(null)
-            : _pacienteService.ResolverIdentidadKeycloakAsync(documento, subjectId);
+            : _pacienteService.ResolverIdentidadKeycloakAsync(subjectId);
     }
 
     private string? ObtenerSubjectId()
