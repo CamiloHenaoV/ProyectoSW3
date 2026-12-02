@@ -42,12 +42,20 @@ public class PacientesController : ControllerBase
         if (string.IsNullOrWhiteSpace(subjectId) || string.IsNullOrWhiteSpace(email))
             return Unauthorized(new { mensaje = "La cuenta de Keycloak no incluye una identidad y correo válidos." });
 
+        var nombres = User.FindFirstValue("given_name") ?? User.FindFirstValue(ClaimTypes.GivenName);
+        var apellidos = User.FindFirstValue("family_name") ?? User.FindFirstValue(ClaimTypes.Surname);
+        if (string.IsNullOrWhiteSpace(nombres) || string.IsNullOrWhiteSpace(apellidos))
+            return BadRequest(new { mensaje = "La cuenta de Keycloak no incluye un nombre y apellido válidos." });
+
+        var nombre = $"{nombres.Trim()} {apellidos.Trim()}";
+
         var emailVerified = bool.TryParse(User.FindFirstValue("email_verified"), out var verified) && verified;
 
         try
         {
             var paciente = await _pacienteService.CompletarPerfilKeycloakAsync(
                 request,
+                nombre,
                 email,
                 subjectId,
                 emailVerified);

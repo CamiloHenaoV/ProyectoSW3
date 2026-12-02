@@ -1,7 +1,6 @@
 namespace CitasMedicas.Api.Modules.Patients.Application.Dtos;
 
 public record CompletarPerfilPacienteRequest(
-    string Nombre,
     string DocumentoIdentidad,
     string Telefono
 );

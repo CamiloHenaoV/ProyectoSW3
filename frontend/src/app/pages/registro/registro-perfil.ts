@@ -14,7 +14,7 @@ import { FormularioRegistroPaciente } from '../../shared/organisms/formulario-re
       <header class="page-header">
         <h2>Completa tu perfil</h2>
         <p class="page-intro">
-          Tu cuenta ya está protegida por Keycloak. Estos datos se guardarán en el perfil de paciente.
+          Tu nombre y apellido vienen de Keycloak. Completa tu cédula y teléfono para guardar tu perfil de paciente.
         </p>
       </header>
 
@@ -53,9 +53,7 @@ export class RegistroPerfilPage {
     this.pacientesService.completarPerfil(request).subscribe({
       next: () => {
         this.cargando.set(false);
-        this.esError.set(false);
-        this.mensaje.set('Perfil creado. Ya puedes agendar tu cita.');
-        setTimeout(() => this.router.navigateByUrl(this.auth.rutaInicio()), 1000);
+        void this.router.navigateByUrl(this.auth.rutaInicio());
       },
       error: (error) => {
         this.cargando.set(false);

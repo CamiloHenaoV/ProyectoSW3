@@ -190,7 +190,7 @@ dotnet run --launch-profile http
 
 En desarrollo, la API valida los JWT con el realm Keycloak `piedrazul` (`http://localhost:8080/realms/piedrazul`) y la audiencia `piedrazul-api`, valores configurados en `appsettings.Development.json`. El registro usa la pantalla hospedada de Keycloak; el backend no necesita un secreto de cliente para crear usuarios.
 
-Para Cloud-IAM, activa **User registration** y desactiva **Verify email** en el realm `piedrazul-keycloak`. Agrega el rol de realm `Paciente` a los roles predeterminados y confirma que el scope `email` esté asignado al cliente como predeterminado. Los usuarios podrán completar un perfil nuevo con su sesión de Keycloak sin recibir un correo de verificación. Por seguridad, un perfil MongoDB existente o pendiente solo se vincula cuando el correo de Keycloak está verificado; de lo contrario, la API rechaza esa vinculación. En `Clients → piedrazul-frontend → Settings → Valid redirect URIs`, permite `https://proyecto-sw-3-dusky.vercel.app/login`, `https://proyecto-sw-3-dusky.vercel.app/registro/perfil` y `https://proyecto-sw-3-dusky.vercel.app/silent-check-sso.html`; para desarrollo agrega las rutas equivalentes con `http://localhost:4200`.
+Para Cloud-IAM, activa **User registration** y desactiva **Verify email** en el realm `piedrazul-keycloak`. Agrega el rol de realm `Paciente` a los roles predeterminados y confirma que los scopes `email`, `profile` y sus claims `given_name`/`family_name` estén disponibles para el cliente. El nombre y apellido del perfil se guardan desde esos claims; el formulario posterior solo solicita cédula y teléfono, y al guardar redirige al dashboard del paciente. Los usuarios podrán completar un perfil nuevo con su sesión de Keycloak sin recibir un correo de verificación. Por seguridad, un perfil MongoDB existente o pendiente solo se vincula cuando el correo de Keycloak está verificado; de lo contrario, la API rechaza esa vinculación. En `Clients → piedrazul-frontend → Settings → Valid redirect URIs`, permite `https://proyecto-sw-3-dusky.vercel.app/login`, `https://proyecto-sw-3-dusky.vercel.app/registro/perfil` y `https://proyecto-sw-3-dusky.vercel.app/silent-check-sso.html`; para desarrollo agrega las rutas equivalentes con `http://localhost:4200`.
 
 Si `Keycloak:Authority` no está configurado, la API usa el esquema JWT local del primer corte y requiere `JwtSettings:Key` de al menos 32 caracteres.
 
@@ -232,6 +232,8 @@ dotnet test backend/CitasMedicas.Api.Tests/CitasMedicas.Api.Tests.csproj --confi
 ```
 
 El backend incluye pruebas unitarias y pruebas de integración HTTP con `WebApplicationFactory`; estas últimas ejercitan rutas, autorización y serialización sin requerir Keycloak ni MongoDB. El workflow de GitHub Actions (`.github/workflows/ci.yml`) ejecuta las pruebas y compilaciones en cada pull request y push.
+
+La suite Playwright completa la pirámide con recorridos de sistema y aceptación contra Angular, la API real, Keycloak y MongoDB. Desde `frontend/`, ejecuta `npx playwright install chromium` (una vez) y `npm run test:e2e`. La preparación usa únicamente la base local aislada `piedrazul_e2e`; el informe se genera en `frontend/playwright-report/`. GitHub Actions corre también estos E2E y conserva el informe como artefacto `playwright-e2e-report`. El resumen de resultados está en [runtime-validation-report.md](docs/reportes/runtime-validation-report.md).
 
 ### 6) Despliegue
 
@@ -351,7 +353,7 @@ Como administrador, quiero definir la disponibilidad del sistema para que el age
 | Backend — servicios clave | Verificado: pruebas unitarias de AuthService y CitaService en xUnit |
 | Backend — estrategia de franjas | En revisión y ampliación |
 
-Resultado actual verificado: 4 pruebas del backend ejecutándose correctamente con xUnit.
+En la validación del RNF3, xUnit reportó 77 pruebas del backend superadas; ver el [informe de ejecución](docs/reportes/runtime-validation-report.md).
 
 
 ### 7.6 Próximos pasos
@@ -396,7 +398,10 @@ Resultado actual verificado: 4 pruebas del backend ejecutándose correctamente c
 |---|---|---|
 | RF7 | Reporte gráfico de cantidad de citas por mes y médico/terapista, eligiendo el año | Implementado (backend + frontend) |
 | RF6 | Cancelación de citas por el paciente con justificación y dos días de anticipación | Pendiente |
-| RNF del tercer corte | Pruebas de la pirámide, CI/CD, despliegue en la nube, monitoreo | Pendiente |
+| RNF3 | Pirámide de pruebas: unitarias, integración HTTP, sistema y aceptación automatizadas | Implementado; E2E Playwright también se ejecuta en GitHub Actions |
+| CI | Pruebas y compilaciones automáticas en cada push y pull request | Implementado en `.github/workflows/ci.yml` |
+| CD | Despliegue al actualizar la rama conectada | No se configuró aquí; depende de conectar y configurar Vercel/Railway. Las pruebas E2E no despliegan a producción |
+| Monitoreo | Monitoreo de la aplicación desplegada | Pendiente |
 
 ### 9.2 Historia de usuario
 

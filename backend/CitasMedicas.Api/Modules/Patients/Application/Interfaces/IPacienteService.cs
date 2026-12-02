@@ -6,6 +6,7 @@ public interface IPacienteService
 {
     Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
+        string nombre,
         string email,
         string subjectId,
         bool emailVerified);

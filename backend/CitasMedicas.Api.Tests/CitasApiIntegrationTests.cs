@@ -91,7 +91,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
         {
             Content = JsonContent.Create(
-                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+                new CompletarPerfilPacienteRequest("1061234567", "3001234567"))
         };
         request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Paciente);
 
@@ -101,6 +101,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
         var paciente = await response.Content.ReadFromJsonAsync<PacienteDto>();
         Assert.Equal("integration@example.com", paciente!.Email);
         Assert.Equal("Ana Gómez", paciente.Nombre);
+        Assert.Equal("Ana Gómez", _factory.PacienteService.UltimoNombre);
     }
 
     [Fact]
@@ -110,7 +111,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
         {
             Content = JsonContent.Create(
-                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+                new CompletarPerfilPacienteRequest("1061234567", "3001234567"))
         };
         request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Paciente);
         request.Headers.Add(IntegrationTestAuthHandler.EmailVerifiedHeader, "false");
@@ -128,7 +129,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
         {
             Content = JsonContent.Create(
-                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+                new CompletarPerfilPacienteRequest("1061234567", "3001234567"))
         };
 
         using var response = await client.SendAsync(request);
@@ -143,7 +144,7 @@ public sealed class CitasApiIntegrationTests : IClassFixture<CitasApiFactory>
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pacientes/registro")
         {
             Content = JsonContent.Create(
-                new CompletarPerfilPacienteRequest("Ana Gómez", "1061234567", "3001234567"))
+                new CompletarPerfilPacienteRequest("1061234567", "3001234567"))
         };
         request.Headers.Add(IntegrationTestAuthHandler.RoleHeader, Roles.Agendador);
 
@@ -256,17 +257,20 @@ public sealed class FakePacienteService : IPacienteService
 {
     public bool UltimoCorreoVerificado { get; private set; }
     public string? UltimoSubjectId { get; private set; }
+    public string? UltimoNombre { get; private set; }
 
     public Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
+        string nombre,
         string email,
         string subjectId,
         bool emailVerified)
     {
         UltimoCorreoVerificado = emailVerified;
+        UltimoNombre = nombre;
         return Task.FromResult(new PacienteDto(
             "integration-paciente",
-            request.Nombre,
+            nombre,
             request.DocumentoIdentidad,
             request.Telefono,
             email));
@@ -316,6 +320,8 @@ public sealed class IntegrationTestAuthHandler : AuthenticationHandler<Authentic
         claims.Add(new Claim(ClaimTypes.NameIdentifier, "integration-user"));
         claims.Add(new Claim("sub", "integration-user"));
         claims.Add(new Claim("email", "integration@example.com"));
+        claims.Add(new Claim("given_name", "Ana"));
+        claims.Add(new Claim("family_name", "Gómez"));
         var emailVerified = Request.Headers.TryGetValue(EmailVerifiedHeader, out var verified)
             ? verified.ToString()
             : "true";

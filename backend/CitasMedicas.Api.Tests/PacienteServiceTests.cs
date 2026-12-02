@@ -90,16 +90,35 @@ public class PacienteServiceTests
         var service = CrearServicio(repository);
 
         var paciente = await service.CompletarPerfilKeycloakAsync(
-            new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
+            new CompletarPerfilPacienteRequest("1234567890", "+573001234567"),
+            "José Pérez",
             "jose@example.com",
             "keycloak-subject",
             emailVerified: true);
 
         var guardado = Assert.Single(repository.Registros);
         Assert.Equal("jose@example.com", paciente.Email);
+        Assert.Equal("José Pérez", guardado.Nombre);
         Assert.Equal("keycloak-subject", guardado.KeycloakSubjectId);
         Assert.Equal(string.Empty, guardado.PasswordHash);
         Assert.Equal("Paciente", guardado.Rol);
+    }
+
+    [Fact]
+    public async Task CompletarPerfilKeycloakAsync_RechazaNombreAusenteDeKeycloak()
+    {
+        var repository = new FakePacienteRepository();
+        var service = CrearServicio(repository);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CompletarPerfilKeycloakAsync(
+                new CompletarPerfilPacienteRequest("1234567890", "3001234567"),
+                "",
+                "jose@example.com",
+                "keycloak-subject",
+                emailVerified: true));
+
+        Assert.Empty(repository.Registros);
     }
 
     [Fact]
@@ -109,7 +128,8 @@ public class PacienteServiceTests
         var service = CrearServicio(repository);
 
         var paciente = await service.CompletarPerfilKeycloakAsync(
-            new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
+            new CompletarPerfilPacienteRequest("1234567890", "+573001234567"),
+            "José Pérez",
             "jose@example.com",
             "keycloak-subject",
             emailVerified: false);
@@ -134,7 +154,8 @@ public class PacienteServiceTests
         var service = CrearServicio(repository);
 
         var paciente = await service.CompletarPerfilKeycloakAsync(
-            new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "+573001234567"),
+            new CompletarPerfilPacienteRequest("1234567890", "+573001234567"),
+            "José Pérez",
             "jose@example.com",
             "keycloak-subject",
             emailVerified: true);
@@ -158,7 +179,8 @@ public class PacienteServiceTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.CompletarPerfilKeycloakAsync(
-                new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "3001234567"),
+                new CompletarPerfilPacienteRequest("1234567890", "3001234567"),
+                "José Pérez",
                 "jose@example.com",
                 "keycloak-subject",
                 emailVerified: false));
@@ -181,7 +203,8 @@ public class PacienteServiceTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.CompletarPerfilKeycloakAsync(
-                new CompletarPerfilPacienteRequest("José Pérez", "1234567890", "3001234567"),
+                new CompletarPerfilPacienteRequest("1234567890", "3001234567"),
+                "José Pérez",
                 "jose@example.com",
                 "keycloak-subject",
                 emailVerified: true));

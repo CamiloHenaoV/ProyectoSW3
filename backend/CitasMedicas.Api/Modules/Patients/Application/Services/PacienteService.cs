@@ -17,6 +17,7 @@ public class PacienteService : IPacienteService
 
     public async Task<PacienteDto> CompletarPerfilKeycloakAsync(
         CompletarPerfilPacienteRequest request,
+        string nombre,
         string email,
         string subjectId,
         bool emailVerified)
@@ -31,8 +32,8 @@ public class PacienteService : IPacienteService
             !System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _))
             throw new ArgumentException("El correo de Keycloak no es válido.");
 
-        if (string.IsNullOrWhiteSpace(request.Nombre) || request.Nombre.Trim().Length < 3)
-            throw new ArgumentException("Escribe tu nombre completo.");
+        if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim().Length < 3)
+            throw new ArgumentException("La cuenta de Keycloak no incluye un nombre y apellido válidos.");
 
         if (string.IsNullOrWhiteSpace(request.DocumentoIdentidad))
             throw new ArgumentException("La cédula es obligatoria.");
@@ -51,7 +52,7 @@ public class PacienteService : IPacienteService
             throw new ArgumentException("Escribe un teléfono de 7 a 15 dígitos.");
 
         email = email.Trim().ToLowerInvariant();
-        var nombre = request.Nombre.Trim();
+        nombre = nombre.Trim();
         var pacientePorSubject = await _repository.BuscarPorSubjectKeycloakAsync(subjectId);
         if (pacientePorSubject is not null)
         {

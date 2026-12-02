@@ -263,7 +263,7 @@ Principios SOLID aplicados:
 ## 7. Pruebas
 
 ```bash
-npm test             # Vitest, 89 pruebas
+npm test             # Vitest, 116 pruebas
 ```
 
 | Archivo | Qué prueba |
@@ -282,6 +282,22 @@ npm test             # Vitest, 89 pruebas
 | `core/services/reportes.service.spec.ts` | Parámetros de `GET /api/reportes/citas-por-mes` (RF7) |
 
 Además, el flujo completo se verificó en un navegador con Keycloak 26.0.7 real y la API simulada, con los cinco roles: login, agenda, filtros, exportación, autocompletado, historial, agendamiento, mis citas, cierre de sesión, redirección por rol y vista móvil.
+
+### Sistema y aceptación con Playwright
+
+Las pruebas E2E usan Angular, la API ASP.NET Core, MongoDB y Keycloak reales en Docker. Los datos se limitan a la base `piedrazul_e2e`, que se reinicia al preparar cada ejecución; los usuarios temporales de Keycloak se eliminan al terminar cada caso. No se conectan a Vercel, Railway ni Cloud-IAM.
+
+Desde `frontend/`:
+
+```bash
+npx playwright install chromium   # una sola vez por equipo
+npm run typecheck:e2e
+npm run test:e2e
+```
+
+La orden levanta MongoDB y Keycloak con Docker Compose, crea datos únicamente en `piedrazul_e2e` y arranca la API y Angular. No ejecutes `mongo-init/reset-and-seed.js` para estas pruebas: ese script limpia la base de desarrollo `piedrazul_db`.
+
+Los recorridos cubren creación de perfil y consulta de citas vacía, reserva con lectura posterior, persistencia de configuración administrativa y rechazos por falta de autenticación/rol. La evidencia HTML queda en `playwright-report/`; GitHub Actions también publica el artefacto `playwright-e2e-report`.
 
 ---
 

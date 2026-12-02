@@ -19,7 +19,6 @@ describe('PacientesService · completar perfil', () => {
 
   it('envía solo los datos del perfil al endpoint autenticado', () => {
     const request: CompletarPerfilPacienteRequest = {
-      nombre: 'Ana Gómez',
       documentoIdentidad: '1061234567',
       telefono: '3001234567'
     };

@@ -1,5 +1,4 @@
 <form class="form-registro" novalidate (submit)="$event.preventDefault(); onSubmit()">
-  <app-form-field label="Nombre completo" [value]="nombre" [error]="errores().nombre ?? ''" (valueChange)="nombre = $event" [required]="true" />
   <app-form-field label="Cédula" [value]="documentoIdentidad" [error]="errores().documentoIdentidad ?? ''" (valueChange)="documentoIdentidad = $event" [required]="true" />
   <app-form-field label="Teléfono celular" type="tel" [value]="telefono" [error]="errores().telefono ?? ''" (valueChange)="telefono = $event" [required]="true" />
   <app-button [label]="enviando() ? 'Guardando perfil…' : 'Guardar perfil'" type="submit" [disabled]="enviando()" />

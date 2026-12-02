@@ -1,5 +1,4 @@
 export interface CompletarPerfilPacienteRequest {
-  nombre: string;
   documentoIdentidad: string;
   telefono: string;
 }
