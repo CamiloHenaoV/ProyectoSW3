@@ -4,7 +4,8 @@ public record AgendarCitaRequest(string MedicoId, DateTime Fecha, TimeSpan HoraI
 
 public record ReagendarCitaRequest(DateTime Fecha, TimeSpan HoraInicio);
 
-public record CancelarCitaRequest(string? Motivo = null);
+/// <summary>CR-01: Categoria es Viaje, Salud, Trabajo u Otro; Motivo es obligatorio solo con «Otro».</summary>
+public record CancelarCitaRequest(string? Motivo = null, string? Categoria = null);
 
 public record CitaListadoDto(
     string Id,

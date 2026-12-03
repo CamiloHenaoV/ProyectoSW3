@@ -13,7 +13,8 @@ public interface ICitaService
         string citaId,
         string? pacienteId,
         string? identidadExternaId = null,
-        string? motivo = null);
+        string? motivo = null,
+        string? categoria = null);
     Task<bool> EliminarAsync(string citaId);
     Task<CitaListadoDto?> ReagendarAsync(
         string citaId,

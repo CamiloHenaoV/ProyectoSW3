@@ -128,7 +128,8 @@ public class CitasController : ControllerBase
             id,
             paciente?.Id,
             User.IsInRole(Roles.Paciente) ? ObtenerSubjectId() : null,
-            request?.Motivo)
+            request?.Motivo,
+            request?.Categoria)
             ? NoContent()
             : NotFound();
     }
