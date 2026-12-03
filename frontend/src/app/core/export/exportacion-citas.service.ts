@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { CitaListado } from '../models/cita.model';
-import { ContextoExportacion } from './exportador-citas';
+import { ContenidoExportado, ContextoExportacion } from './exportador-citas';
 import { ExportadorFactory } from './exportador.factory';
 
 export function nombreArchivo(contexto: ContextoExportacion, extension: string): string {
@@ -32,7 +32,7 @@ export class ExportacionCitasService {
     return archivo;
   }
 
-  private descargar(contenido: string, tipoMime: string, archivo: string): void {
+  private descargar(contenido: ContenidoExportado, tipoMime: string, archivo: string): void {
     const url = URL.createObjectURL(new Blob([contenido], { type: tipoMime }));
     const enlace = this.documento.createElement('a');
     enlace.href = url;

@@ -493,6 +493,162 @@ public class CitaServiceTests
         Assert.Equal(MotivoValido, Assert.Single(citas).MotivoCancelacion);
     }
 
+    // ---------------------------------------------------------------- CR-01: plazo configurable
+
+    private static CitaService ServicioConPlazo(Cita cita, IPoliticaCancelacionService politica)
+        => new(
+            new FakeCitaRepository(cita),
+            new FakeMedicoRepository(),
+            null,
+            new FakeConfiguracionService(new ConfiguracionMedicoDto(
+                "cfg-1", "medico-1", new List<DayOfWeek> { DayOfWeek.Monday },
+                new TimeSpan(9, 0, 0), new TimeSpan(10, 0, 0), 60, 2)),
+            new FranjasFijasStrategy(),
+            new RelojFijo(AhoraFijo),
+            politica);
+
+    // Ahora fijo: 10/03/2026 10:00 en Colombia.
+    [Theory]
+    [InlineData(1, 2026, 3, 10, 11, 0, true)]
+    [InlineData(1, 2026, 3, 10, 10, 30, false)]
+    [InlineData(24, 2026, 3, 11, 10, 0, true)]
+    [InlineData(24, 2026, 3, 11, 9, 59, false)]
+    [InlineData(48, 2026, 3, 12, 10, 0, true)]
+    [InlineData(48, 2026, 3, 11, 10, 0, false)]
+    [InlineData(72, 2026, 3, 13, 10, 0, true)]
+    [InlineData(72, 2026, 3, 12, 10, 0, false)]
+    public async Task CancelarAsync_AplicaElPlazoConfigurado(
+        int horas, int anio, int mes, int dia, int hora, int minuto, bool permitido)
+    {
+        var cita = CitaAgendada(new DateTime(anio, mes, dia, hora, minuto, 0));
+        var service = ServicioConPlazo(cita, new FakePoliticaCancelacion(horas));
+
+        if (permitido)
+        {
+            Assert.True(await service.CancelarAsync(cita.Id, "paciente-1", null, null, "Viaje"));
+            Assert.Equal(EstadoCita.Cancelada, cita.Estado);
+        }
+        else
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.CancelarAsync(cita.Id, "paciente-1", null, null, "Viaje"));
+            Assert.Contains($"{horas} hora", ex.Message);
+            Assert.Equal(EstadoCita.Agendada, cita.Estado);
+        }
+    }
+
+    [Fact]
+    public async Task CancelarAsync_ElMensajeMuestraElPlazoVigente()
+    {
+        var cita = CitaAgendada(new DateTime(2026, 3, 12, 10, 0, 0));
+        var service = ServicioConPlazo(cita, new FakePoliticaCancelacion(72));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CancelarAsync(cita.Id, "paciente-1", null, null, "Trabajo"));
+
+        Assert.Equal("Solo puedes cancelar una cita con al menos 72 horas (3 días) de anticipación.", ex.Message);
+    }
+
+    [Fact]
+    public async Task CancelarAsync_SiElAdministradorCambiaElPlazo_AplicaDeInmediato()
+    {
+        // La cita está a 26 horas: con 48 h se rechaza; con 24 h se permite, sin crear otro servicio.
+        var cita = CitaAgendada(new DateTime(2026, 3, 11, 12, 0, 0));
+        var politica = new FakePoliticaCancelacion(48);
+        var service = ServicioConPlazo(cita, politica);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CancelarAsync(cita.Id, "paciente-1", null, null, "Salud"));
+
+        politica.Horas = 24;
+
+        Assert.True(await service.CancelarAsync(cita.Id, "paciente-1", null, null, "Salud"));
+        Assert.Equal(EstadoCita.Cancelada, cita.Estado);
+    }
+
+    [Theory]
+    [InlineData("Viaje")]
+    [InlineData("Salud")]
+    [InlineData("Trabajo")]
+    [InlineData("trabajo")]
+    public async Task CancelarAsync_JustificacionDeLaLista_NoNecesitaTexto(string categoria)
+    {
+        var cita = CitaAgendada(new DateTime(2026, 3, 20, 10, 0, 0));
+        var service = ServicioConReloj(cita);
+
+        Assert.True(await service.CancelarAsync(cita.Id, "paciente-1", null, null, categoria));
+
+        var esperada = Enum.Parse<CategoriaCancelacion>(categoria, ignoreCase: true);
+        Assert.Equal(esperada, cita.CategoriaCancelacion);
+        Assert.Equal(esperada.ToString(), cita.MotivoCancelacion);
+    }
+
+    [Fact]
+    public async Task CancelarAsync_Otro_GuardaElMotivoEscrito()
+    {
+        var cita = CitaAgendada(new DateTime(2026, 3, 20, 10, 0, 0));
+        var service = ServicioConReloj(cita);
+
+        Assert.True(await service.CancelarAsync(cita.Id, "paciente-1", null, "  Calamidad doméstica  ", "Otro"));
+
+        Assert.Equal(CategoriaCancelacion.Otro, cita.CategoriaCancelacion);
+        Assert.Equal("Calamidad doméstica", cita.MotivoCancelacion);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task CancelarAsync_OtroSinMotivo_EsRechazado(string? motivo)
+    {
+        var cita = CitaAgendada(new DateTime(2026, 3, 20, 10, 0, 0));
+        var service = ServicioConReloj(cita);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CancelarAsync(cita.Id, "paciente-1", null, motivo, "Otro"));
+
+        Assert.Contains("«Otro»", ex.Message);
+        Assert.Equal(EstadoCita.Agendada, cita.Estado);
+    }
+
+    [Fact]
+    public async Task CancelarAsync_CategoriaFueraDeLaLista_EsRechazada()
+    {
+        var cita = CitaAgendada(new DateTime(2026, 3, 20, 10, 0, 0));
+        var service = ServicioConReloj(cita);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CancelarAsync(cita.Id, "paciente-1", null, null, "Vacaciones"));
+
+        Assert.Contains("Viaje, Salud, Trabajo u Otro", ex.Message);
+        Assert.Equal(EstadoCita.Agendada, cita.Estado);
+    }
+
+    [Fact]
+    public async Task CancelarAsync_PersonalPuedeIndicarCategoriaSinPlazo()
+    {
+        var cita = CitaAgendada(new DateTime(2026, 3, 10, 11, 0, 0), pacienteId: "paciente-2");
+        var service = ServicioConPlazo(cita, new FakePoliticaCancelacion(72));
+
+        Assert.True(await service.CancelarAsync(cita.Id, null, null, null, "Trabajo"));
+        Assert.Equal(CategoriaCancelacion.Trabajo, cita.CategoriaCancelacion);
+    }
+
+    private sealed class FakePoliticaCancelacion(int horas) : IPoliticaCancelacionService
+    {
+        public int Horas { get; set; } = horas;
+
+        public Task<PoliticaCancelacionDto> ObtenerAsync()
+            => Task.FromResult(new PoliticaCancelacionDto(Horas, null));
+
+        public Task<int> ObtenerHorasAnticipacionAsync() => Task.FromResult(Horas);
+
+        public Task<PoliticaCancelacionDto> ActualizarAsync(ActualizarPoliticaCancelacionRequest request, string? actualizadoPor = null)
+        {
+            Horas = request.HorasAnticipacion;
+            return ObtenerAsync();
+        }
+    }
+
     [Fact]
     public async Task ReagendarAsync_ActualizaFechaYHoraUsandoFranjaDisponible()
     {

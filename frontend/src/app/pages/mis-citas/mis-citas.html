@@ -14,6 +14,7 @@
     [mostrarCancelar]="true"
     [mostrarReagendar]="true"
     modo="paciente"
+    [horasAnticipacion]="horasAnticipacion()"
     mensajeVacio="Todavía no tienes citas. Agenda la primera desde «Agendar cita»."
     (cancelarCita)="cancelar($event)"
     (reagendarCita)="iniciarReagendamiento($event)"
@@ -24,29 +25,46 @@
       <div>
         <h3 id="titulo-cancelar">Cancelar cita con {{ cita.nombreMedico }}</h3>
         <p>{{ descripcionCita(cita) }}.</p>
-        <p>Al cancelar, el horario quedará libre para otro paciente</p>
+        <p>Al cancelar, el horario quedará libre para otro paciente.</p>
+        <p class="regla-plazo">Plazo vigente: puedes cancelar hasta {{ plazoTexto() }} antes de la cita.</p>
       </div>
 
       <label class="campo-motivo">
         Justificación de la cancelación
-        <app-textarea-field
-          name="motivoCancelacion"
-          placeholder="Cuéntanos brevemente por qué cancelas la cita"
-          ariaDescribedBy="ayuda-motivo"
-          [required]="true"
-          [maxLength]="longitudMaximaMotivo"
-          [invalid]="!!errorMotivo()"
+        <app-select-field
+          name="categoriaCancelacion"
+          ariaLabel="Justificación de la cancelación"
+          placeholder="Elige una opción"
+          [options]="categorias"
+          [value]="categoriaCancelacion()"
           [disabled]="cancelando()"
-          [value]="motivoCancelacion()"
-          (valueChange)="motivoCancelacion.set($event)"
+          (valueChange)="elegirCategoria($event)"
         />
-        
       </label>
+
+      @if (esOtro()) {
+        <label class="campo-motivo">
+          Escribe el motivo
+          <app-textarea-field
+            name="motivoCancelacion"
+            placeholder="Cuéntanos brevemente por qué cancelas la cita"
+            ariaDescribedBy="ayuda-motivo"
+            [required]="true"
+            [maxLength]="longitudMaximaMotivo"
+            [invalid]="!!errorMotivo()"
+            [disabled]="cancelando()"
+            [value]="motivoCancelacion()"
+            (valueChange)="motivoCancelacion.set($event)"
+          />
+        </label>
+      }
       <div id="ayuda-motivo" class="ayuda-motivo">
         @if (errorMotivo()) {
           <span class="error-campo" role="alert">{{ errorMotivo() }}</span>
         }
-        <span class="contador">{{ motivoCancelacion().length }}/{{ longitudMaximaMotivo }}</span>
+        @if (esOtro()) {
+          <span class="contador">{{ motivoCancelacion().length }}/{{ longitudMaximaMotivo }}</span>
+        }
       </div>
 
       @if (errorCancelacion()) {

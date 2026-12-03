@@ -17,23 +17,30 @@ describe('CitasService · cancelar (RF6)', () => {
 
   afterEach(() => http.verify());
 
-  it('envía la justificación (sin espacios en los extremos) en el cuerpo', () => {
-    servicio.cancelar('cita-1', '  No puedo asistir  ').subscribe();
+  it('envía la categoría elegida de la lista (CR-01)', () => {
+    servicio.cancelar('cita-1', { categoria: 'Viaje' }).subscribe();
     const req = http.expectOne(url);
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ motivo: 'No puedo asistir' });
+    expect(req.request.body).toEqual({ categoria: 'Viaje' });
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
-  it('envía un cuerpo vacío cuando no hay motivo (cancelación del personal)', () => {
-    servicio.cancelar('cita-1').subscribe();
+  it('con «Otro» envía también el motivo escrito, sin espacios en los extremos', () => {
+    servicio.cancelar('cita-1', { categoria: 'Otro', motivo: '  Calamidad doméstica  ' }).subscribe();
     const req = http.expectOne(url);
-    expect(req.request.body).toEqual({});
+    expect(req.request.body).toEqual({ categoria: 'Otro', motivo: 'Calamidad doméstica' });
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
-  it('no envía un motivo compuesto solo por espacios', () => {
-    servicio.cancelar('cita-1', '   ').subscribe();
+  it('no envía texto si la categoría no es «Otro»', () => {
+    servicio.cancelar('cita-1', { categoria: 'Salud', motivo: 'texto sobrante' }).subscribe();
+    const req = http.expectOne(url);
+    expect(req.request.body).toEqual({ categoria: 'Salud' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('envía un cuerpo vacío cuando no hay justificación (cancelación del personal)', () => {
+    servicio.cancelar('cita-1').subscribe();
     const req = http.expectOne(url);
     expect(req.request.body).toEqual({});
     req.flush(null, { status: 204, statusText: 'No Content' });

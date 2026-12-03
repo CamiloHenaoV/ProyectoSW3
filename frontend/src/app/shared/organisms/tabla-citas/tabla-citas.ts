@@ -4,7 +4,7 @@ import { BadgeEstado } from '../../atoms/badge-estado/badge-estado';
 import { Button } from '../../atoms/button/button';
 import { HoraPipe } from '../../pipes/hora.pipe';
 import { CitaListado } from '../../../core/models/cita.model';
-import { puedeCancelarCita } from '../../../core/utils/cancelacion';
+import { HORAS_ANTICIPACION_POR_DEFECTO, describirPlazo, puedeCancelarCita } from '../../../core/utils/cancelacion';
 
 /**
  * - agenda:    citas de un profesional en un día (RF1/RF4): orden, hora, paciente, cédula.
@@ -26,6 +26,8 @@ export class TablaCitas {
   mostrarCancelar = input(false);
   mostrarReagendar = input(false);
   mostrarEliminar = input(false);
+  /** CR-01: plazo vigente que definió el administrador. */
+  horasAnticipacion = input(HORAS_ANTICIPACION_POR_DEFECTO);
 
   cancelarCita = output<string>();
   reagendarCita = output<string>();
@@ -33,9 +35,10 @@ export class TablaCitas {
 
   esAgenda = computed(() => this.modo() === 'agenda');
   esPaciente = computed(() => this.modo() === 'paciente');
+  plazoTexto = computed(() => describirPlazo(this.horasAnticipacion()));
   hayAcciones = computed(() => this.mostrarCancelar() || this.mostrarReagendar() || this.mostrarEliminar());
 
   cancelacionBloqueada(cita: CitaListado): boolean {
-    return this.esPaciente() && !puedeCancelarCita(cita);
+    return this.esPaciente() && !puedeCancelarCita(cita, this.horasAnticipacion());
   }
 }

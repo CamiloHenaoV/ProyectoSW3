@@ -61,6 +61,19 @@ public class CitasControllerTests
     }
 
     [Fact]
+    public async Task Cancelar_Paciente_EnviaLaCategoriaElegidaDeLaLista()
+    {
+        var servicio = new FakeCitaService { CancelarResultado = true };
+        var controller = CrearController(servicio, UsuarioPaciente(), new FakePacienteService(PacienteConocido));
+
+        var resultado = await controller.Cancelar("cita-1", new CancelarCitaRequest(null, "Salud"));
+
+        Assert.IsType<NoContentResult>(resultado);
+        Assert.Equal("Salud", servicio.CategoriaRecibida);
+        Assert.Null(servicio.MotivoRecibido);
+    }
+
+    [Fact]
     public async Task Cancelar_Paciente_SinCuerpoLlegaAlServicioSinMotivo()
     {
         var servicio = new FakeCitaService { CancelarResultado = true };
@@ -132,6 +145,7 @@ public class CitasControllerTests
         public string? PacienteQueCancela { get; private set; }
         public string? IdentidadExternaRecibida { get; private set; }
         public string? MotivoRecibido { get; private set; }
+        public string? CategoriaRecibida { get; private set; }
 
         public Task<List<CitaListadoDto>> ListarPorMedicoYFechaAsync(string medicoId, DateTime fecha)
         {
@@ -163,12 +177,14 @@ public class CitasControllerTests
             string citaId,
             string? pacienteId,
             string? identidadExternaId = null,
-            string? motivo = null)
+            string? motivo = null,
+            string? categoria = null)
         {
             CitaCancelada = citaId;
             PacienteQueCancela = pacienteId;
             IdentidadExternaRecibida = identidadExternaId;
             MotivoRecibido = motivo;
+            CategoriaRecibida = categoria;
             return Task.FromResult(CancelarResultado);
         }
 

@@ -1,0 +1,35 @@
+<form class="politica-cancelacion" (submit)="$event.preventDefault(); enviar()" aria-labelledby="titulo-politica">
+  <div>
+    <h3 id="titulo-politica">Política de cancelación</h3>
+    <p>
+      Plazo vigente: los pacientes pueden cancelar hasta <strong>{{ vigente() }}</strong> antes de la cita.
+      El cambio aplica de inmediato.
+    </p>
+  </div>
+
+  <div class="politica-controles">
+    <label>
+      Horas mínimas de anticipación
+      <app-input-field
+        type="number"
+        name="horasAnticipacion"
+        ariaLabel="Horas mínimas de anticipación para cancelar"
+        [min]="minimo"
+        [max]="maximo"
+        [required]="true"
+        [disabled]="guardando()"
+        [value]="valor()"
+        (valueChange)="valor.set($event); tocado.set(true)"
+      />
+    </label>
+    <app-button
+      type="submit"
+      [label]="guardando() ? 'Guardando…' : 'Guardar plazo'"
+      [disabled]="guardando() || sinCambios() || !!error()"
+    />
+  </div>
+
+  @if (error()) {
+    <p class="error-campo" role="alert">{{ error() }}</p>
+  }
+</form>

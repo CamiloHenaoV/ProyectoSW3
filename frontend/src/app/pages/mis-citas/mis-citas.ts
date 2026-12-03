@@ -1,7 +1,18 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { CitasService } from '../../core/services/citas.service';
 import { fechaLarga, formatearHora, hoyLocal, sumarDias } from '../../core/utils/fechas';
-import { LONGITUD_MAXIMA_MOTIVO, MENSAJE_PLAZO_CANCELACION, mensajeErrorMotivo, puedeCancelarCita, validarMotivo} from '../../core/utils/cancelacion';
+import {
+  CATEGORIAS_CANCELACION,
+  HORAS_ANTICIPACION_POR_DEFECTO,
+  LONGITUD_MAXIMA_MOTIVO,
+  describirPlazo,
+  mensajeErrorJustificacion,
+  mensajePlazoCancelacion,
+  puedeCancelarCita,
+  validarJustificacion
+} from '../../core/utils/cancelacion';
+import { PoliticaCancelacionService } from '../../core/services/politica-cancelacion.service';
+import { SelectField } from '../../shared/atoms/select-field/select-field';
 import { mensajeDeError } from '../../core/utils/http-errores';
 import { ordenarRecientesPrimero } from '../../core/utils/filtros-citas';
 import { CitaListado, FranjaDisponible } from '../../core/models/cita.model';
@@ -13,13 +24,14 @@ import { TextareaField } from '../../shared/atoms/textarea-field/textarea-field'
 
 @Component({
   selector: 'app-mis-citas',
-  imports: [TablaCitas, SelectorFranjas, InputField, TextareaField, Button],
+  imports: [TablaCitas, SelectorFranjas, InputField, TextareaField, SelectField, Button],
   templateUrl: './mis-citas.html',
   styleUrl: './mis-citas.scss'
 })
 
 export class MisCitasPage {
   private citasService = inject(CitasService);
+  private politicaService = inject(PoliticaCancelacionService);
 
   citas = signal<CitaListado[]>([]);
   mensaje = signal('');
@@ -31,16 +43,27 @@ export class MisCitasPage {
   franjaSeleccionada = signal<FranjaDisponible | null>(null);
   cargandoFranjas = signal(false);
 
-  // Cancelación de citas
+  // Cancelación de citas (RF6 + CR-01)
   readonly longitudMaximaMotivo = LONGITUD_MAXIMA_MOTIVO;
+  readonly categorias = [...CATEGORIAS_CANCELACION];
+  /** Plazo vigente que definió el administrador; mientras llega se usa el valor por defecto. */
+  horasAnticipacion = signal(HORAS_ANTICIPACION_POR_DEFECTO);
+  plazoTexto = computed(() => describirPlazo(this.horasAnticipacion()));
   citaCancelando = signal<CitaListado | null>(null);
+  categoriaCancelacion = signal('');
   motivoCancelacion = signal('');
   motivoTocado = signal(false);
   cancelando = signal(false);
   errorCancelacion = signal('');
-  errorMotivo = computed(() => (this.motivoTocado() ? mensajeErrorMotivo(validarMotivo(this.motivoCancelacion())) : ''));
+  esOtro = computed(() => this.categoriaCancelacion() === 'Otro');
+  errorMotivo = computed(() =>
+    this.motivoTocado()
+      ? mensajeErrorJustificacion(validarJustificacion(this.categoriaCancelacion(), this.motivoCancelacion()))
+      : ''
+  );
 
   ngOnInit(): void {
+    this.cargarPolitica();
     this.cargarCitas();
   }
 
@@ -50,12 +73,13 @@ export class MisCitasPage {
       this.avisar('No se encontró la cita que deseas cancelar.', 'error');
       return;
     }
-    if (!puedeCancelarCita(cita)) {
-      this.avisar(MENSAJE_PLAZO_CANCELACION, 'error');
+    if (!puedeCancelarCita(cita, this.horasAnticipacion())) {
+      this.avisar(mensajePlazoCancelacion(this.horasAnticipacion()), 'error');
       return;
     }
 
     this.citaReagendando.set(null);
+    this.categoriaCancelacion.set('');
     this.motivoCancelacion.set('');
     this.motivoTocado.set(false);
     this.errorCancelacion.set('');
@@ -70,17 +94,19 @@ export class MisCitasPage {
     }
 
     this.motivoTocado.set(true);
-    if (validarMotivo(this.motivoCancelacion())) {
+    if (validarJustificacion(this.categoriaCancelacion(), this.motivoCancelacion())) {
       return;
     }
-    if (!puedeCancelarCita(cita)) {
-      this.errorCancelacion.set(MENSAJE_PLAZO_CANCELACION);
+    if (!puedeCancelarCita(cita, this.horasAnticipacion())) {
+      this.errorCancelacion.set(mensajePlazoCancelacion(this.horasAnticipacion()));
       return;
     }
 
     this.cancelando.set(true);
     this.errorCancelacion.set('');
-    this.citasService.cancelar(cita.id, this.motivoCancelacion()).subscribe({
+    this.citasService
+      .cancelar(cita.id, { categoria: this.categoriaCancelacion(), motivo: this.motivoCancelacion() })
+      .subscribe({
       next: () => {
         this.cancelando.set(false);
         this.cerrarCancelacion();
@@ -90,12 +116,20 @@ export class MisCitasPage {
       error: (err) => {
         this.cancelando.set(false);
         this.errorCancelacion.set(mensajeDeError(err, 'No fue posible cancelar la cita.'));
+        // Si el administrador cambió el plazo mientras tanto, se toma el vigente.
+        this.cargarPolitica();
       }
     });
   }
 
+  elegirCategoria(categoria: string): void {
+    this.categoriaCancelacion.set(categoria);
+    if (categoria !== 'Otro') this.motivoCancelacion.set('');
+  }
+
   cerrarCancelacion(): void {
     this.citaCancelando.set(null);
+    this.categoriaCancelacion.set('');
     this.motivoCancelacion.set('');
     this.motivoTocado.set(false);
     this.errorCancelacion.set('');
@@ -180,6 +214,13 @@ export class MisCitasPage {
     this.mensaje.set(texto);
     this.mensajeEsError.set(tipo === 'error');
     this.mensajeEsExito.set(tipo === 'exito');
+  }
+
+  private cargarPolitica(): void {
+    this.politicaService.obtener().subscribe({
+      next: (politica) => this.horasAnticipacion.set(politica.horasAnticipacion),
+      error: () => undefined // se conserva el último plazo conocido; el backend valida de todas formas
+    });
   }
 
   private cargarCitas(limpiarMensaje = true): void {

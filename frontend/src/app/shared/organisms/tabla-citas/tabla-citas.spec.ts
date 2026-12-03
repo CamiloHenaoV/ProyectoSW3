@@ -57,7 +57,20 @@ describe('TablaCitas · cancelación (RF6)', () => {
     const boton = botonCancelar(el.querySelector('tbody tr')!);
 
     expect(boton!.disabled).toBe(true);
-    expect(el.querySelector('.nota-plazo')?.textContent).toContain('2 días de anticipación');
+    expect(el.querySelector('.nota-plazo')?.textContent).toContain('48 horas (2 días) de anticipación');
+  });
+
+  it('usa el plazo que definió el administrador (CR-01)', () => {
+    // La cita de mañana a las 10:00 está a 24 h: con 24 h se puede cancelar, con 72 h no.
+    fixture.componentRef.setInput('horasAnticipacion', 24);
+    let el = render('paciente', [cita('manana', '2026-03-11')]);
+    expect(botonCancelar(el.querySelector('tbody tr')!)!.disabled).toBe(false);
+
+    fixture.componentRef.setInput('horasAnticipacion', 72);
+    fixture.detectChanges();
+    el = fixture.nativeElement as HTMLElement;
+    expect(botonCancelar(el.querySelector('tbody tr')!)!.disabled).toBe(true);
+    expect(el.querySelector('.nota-plazo')?.textContent).toContain('72 horas (3 días)');
   });
 
   it('no emite el evento de cancelar cuando el botón está bloqueado', () => {

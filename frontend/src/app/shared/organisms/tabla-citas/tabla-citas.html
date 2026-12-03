@@ -66,7 +66,7 @@
                   }
                 </div>
                 @if (mostrarCancelar() && cita.estado === 'Agendada' && cancelacionBloqueada(cita)) {
-                  <p class="nota-plazo">Solo se puede cancelar con 2 días de anticipación.</p>
+                  <p class="nota-plazo">Solo se puede cancelar con {{ plazoTexto() }} de anticipación.</p>
                 }
               </td>
             }

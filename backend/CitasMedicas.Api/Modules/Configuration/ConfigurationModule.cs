@@ -10,6 +10,10 @@ public static class ConfigurationModule
     {
         services.AddScoped<IConfiguracionMedicoRepository, ConfiguracionMedicoRepository>();
         services.AddScoped<IConfiguracionService, ConfiguracionService>();
+
+        // CR-01: plazo de cancelación configurable
+        services.AddScoped<IParametrosCancelacionRepository, ParametrosCancelacionRepository>();
+        services.AddScoped<IPoliticaCancelacionService, PoliticaCancelacionService>();
         return services;
     }
 }

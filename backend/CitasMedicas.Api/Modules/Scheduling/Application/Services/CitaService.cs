@@ -1,5 +1,6 @@
 using MongoDB.Driver;
 using CitasMedicas.Api.Modules.Configuration.Application.Interfaces;
+using CitasMedicas.Api.Modules.Configuration.Domain;
 using CitasMedicas.Api.Modules.Patients.Domain;
 using CitasMedicas.Api.Modules.Patients.Infrastructure;
 using CitasMedicas.Api.Modules.Scheduling.Application.Dtos;
@@ -19,6 +20,7 @@ public class CitaService : ICitaService
     private readonly IConfiguracionService _configuracionService;
     private readonly IGeneradorFranjasStrategy _generadorFranjas;
     private readonly TimeProvider _reloj;
+    private readonly IPoliticaCancelacionService? _politicaCancelacion;
 
     public CitaService(
         ICitaRepository citaRepository,
@@ -35,9 +37,11 @@ public class CitaService : ICitaService
         IPacienteRepository? pacienteRepository,
         IConfiguracionService configuracionService,
         IGeneradorFranjasStrategy generadorFranjas,
-        TimeProvider? reloj = null)
+        TimeProvider? reloj = null,
+        IPoliticaCancelacionService? politicaCancelacion = null)
     {
         _reloj = reloj ?? TimeProvider.System;
+        _politicaCancelacion = politicaCancelacion;
         _citaRepository = citaRepository;
         _medicoRepository = medicoRepository;
         _pacienteRepository = pacienteRepository;
@@ -261,11 +265,12 @@ public class CitaService : ICitaService
             _pacienteRepository is not null ? (await _pacienteRepository.GetByIdAsync(pacienteId))?.Nombre : null);
     }
 
-public async Task<bool> CancelarAsync(
+    public async Task<bool> CancelarAsync(
         string citaId,
         string? pacienteId,
         string? identidadExternaId = null,
-        string? motivo = null)
+        string? motivo = null,
+        string? categoria = null)
     {
         var cita = await _citaRepository.GetByIdAsync(citaId);
         if (cita is null)
@@ -279,25 +284,31 @@ public async Task<bool> CancelarAsync(
         if (cita.Estado is EstadoCita.Cancelada or EstadoCita.Atendida)
             throw new InvalidOperationException("No se puede cancelar una cita cancelada o atendida.");
 
-        var motivoLimpio = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim();
-
-        if (motivoLimpio is { Length: > PoliticaCancelacion.LongitudMaximaMotivo })
-            throw new InvalidOperationException(PoliticaCancelacion.MensajeMotivoMuyLargo);
+        // CR-01: la justificación es obligatoria para el paciente y opcional para el personal.
+        var (categoriaElegida, motivoGuardado) = PoliticaCancelacion.ResolverJustificacion(
+            categoria,
+            motivo,
+            obligatoria: pacienteId is not null);
 
         if (pacienteId is not null)
         {
-            if (motivoLimpio is null)
-                throw new InvalidOperationException(PoliticaCancelacion.MensajeMotivoRequerido);
-
-            if (!PoliticaCancelacion.CumpleAnticipacion(cita.Fecha, cita.HoraInicio, _reloj.GetUtcNow()))
-                throw new InvalidOperationException(PoliticaCancelacion.MensajeAnticipacion);
+            // CR-01: el plazo se lee en cada cancelación; un cambio del administrador aplica de inmediato.
+            var horas = await ObtenerHorasAnticipacionAsync();
+            if (!PoliticaCancelacion.CumpleAnticipacion(cita.Fecha, cita.HoraInicio, _reloj.GetUtcNow(), horas))
+                throw new InvalidOperationException(PoliticaCancelacion.MensajeAnticipacion(horas));
         }
 
         cita.Estado = EstadoCita.Cancelada;
-        cita.MotivoCancelacion = motivoLimpio;
+        cita.CategoriaCancelacion = categoriaElegida;
+        cita.MotivoCancelacion = motivoGuardado;
         cita.FechaCancelacion = _reloj.GetUtcNow().UtcDateTime;
         return await _citaRepository.UpdateAsync(cita.Id, cita);
     }
+
+    private async Task<int> ObtenerHorasAnticipacionAsync()
+        => _politicaCancelacion is null
+            ? ParametrosCancelacion.HorasPorDefecto
+            : await _politicaCancelacion.ObtenerHorasAnticipacionAsync();
 
     public Task<bool> EliminarAsync(string citaId)
         => _citaRepository.DeleteAsync(citaId);

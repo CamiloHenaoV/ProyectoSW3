@@ -5,6 +5,9 @@ namespace CitasMedicas.Api.Modules.Scheduling.Domain;
 
 public enum EstadoCita { Disponible, Agendada, Cancelada, Atendida }
 
+/// <summary>CR-01: la justificación de la cancelación se elige de esta lista.</summary>
+public enum CategoriaCancelacion { Viaje, Salud, Trabajo, Otro }
+
 public class Cita
 {
     [BsonId]
@@ -38,6 +41,11 @@ public class Cita
     [BsonElement("MotivoCancelacion")]
     [BsonIgnoreIfNull]
     public string? MotivoCancelacion { get; set; }
+
+    [BsonElement("CategoriaCancelacion")]
+    [BsonRepresentation(BsonType.String)]
+    [BsonIgnoreIfNull]
+    public CategoriaCancelacion? CategoriaCancelacion { get; set; }
 
     [BsonElement("FechaCancelacion")]
     [BsonIgnoreIfNull]
