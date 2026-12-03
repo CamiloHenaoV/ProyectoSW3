@@ -258,7 +258,9 @@ Todas las rutas cuelgan de /api. Salvo las rutas públicas, requieren el encabez
 | POST | /citas/agendar | Paciente | Registro de una cita |
 | GET | /citas/mis-citas | Paciente | Citas del paciente autenticado |
 | PUT | /citas/{id}/reagendar | Paciente (propia) | Cambia la fecha y la franja de una cita agendada |
-| PUT | /citas/{id}/cancelar | Paciente (propia), Agendador, Administrador | Cancela una cita que no esté cancelada ni atendida |
+| PUT | /citas/{id}/cancelar | Paciente (propia), Agendador, Administrador | Cancela una cita que no esté cancelada ni atendida. Cuerpo: `{ categoria: "Viaje" \| "Salud" \| "Trabajo" \| "Otro", motivo? }` (el motivo es obligatorio con «Otro») |
+| GET | /politica-cancelacion | Usuario autenticado | Plazo mínimo de cancelación vigente, en horas (CR-01) |
+| PUT | /politica-cancelacion | Administrador | Cambia el plazo: `{ horasAnticipacion }` entre 1 y 720 (CR-01) |
 | DELETE | /citas/{id} | Administrador | Elimina una cita |
 | GET | /reportes/citas-por-mes?anio=&incluirCanceladas=&medicoId= | Médico, Terapista, Administrador | Cantidad de citas por mes y profesional en un año (RF7) |
 | GET | /configuracion | Administrador | Lista todas las configuraciones de médicos |
@@ -397,7 +399,9 @@ En la validación del RNF3, xUnit reportó 77 pruebas del backend superadas; ver
 | Requisito | Descripción | Estado |
 |---|---|---|
 | RF7 | Reporte gráfico de cantidad de citas por mes y médico/terapista, eligiendo el año | Implementado (backend + frontend) |
-| RF6 | Cancelación de citas por el paciente con justificación y dos días de anticipación | Pendiente |
+| RF6 | Cancelación de citas por el paciente con justificación y anticipación mínima | Implementado |
+| CR-01 | Regla de cancelación configurable: plazo en horas y justificación elegida de una lista | Implementado (backend + frontend) |
+| CR-02 | Exportación de la jornada también a Excel (.xlsx) y PDF | Implementado (frontend) |
 | RNF3 | Pirámide de pruebas: unitarias, integración HTTP, sistema y aceptación automatizadas | Implementado; E2E Playwright también se ejecuta en GitHub Actions |
 | CI | Pruebas y compilaciones automáticas en cada push y pull request | Implementado en `.github/workflows/ci.yml` |
 | CD | Despliegue al actualizar la rama conectada | No se configuró aquí; depende de conectar y configurar Vercel/Railway. Las pruebas E2E no despliegan a producción |
@@ -451,3 +455,24 @@ flowchart LR
 | Backend (xUnit) | `ReporteCitasServiceTests` (agrupación por mes, meses en cero, canceladas, filtro por médico, inactivos, rango de años) y `ReportesControllerTests` (roles autorizados, año por defecto, 400 y 404) |
 | Frontend (Vitest) | Escala del eje, colores estables y agrupación en «Otros», resumen del reporte, geometría y tooltip del gráfico, parámetros del servicio y roles |
 
+### 9.6 Solicitudes de cambio del cliente (CR-01 y CR-02)
+
+**CR-01 · Regla de cancelación configurable.** El plazo dejó de estar quemado en el código:
+
+- El administrador lo cambia en «Configuración → Política de cancelación» (por defecto 48 horas, entre 1 y 720). Se guarda en la colección `parametros_cancelacion`.
+- `CitaService` lee el plazo en cada cancelación a través de `IPoliticaCancelacionService`, así que un cambio aplica de inmediato, sin volver a desplegar.
+- `PoliticaCancelacion` (patrón Policy) recibe el plazo como parámetro y arma el mensaje con el plazo vigente, por ejemplo «48 horas (2 días)».
+- La justificación se elige de una lista: Viaje, Salud, Trabajo u Otro. Con «Otro» el motivo escrito es obligatorio. Se guarda la categoría (`CategoriaCancelacion`) y el texto que se muestra (`MotivoCancelacion`).
+- La cita cancelada libera su franja, igual que en RF6.
+
+**CR-02 · Nuevo formato de exportación.** Se agregaron dos estrategias, `XlsxExportador` y `PdfExportador`, registradas en `ExportadorFactory`:
+
+- No se modificó la pantalla de la agenda ni `ExportacionCitasService`.
+- Los dos formatos usan las mismas columnas que el CSV (`COLUMNAS_JORNADA`).
+- Se generan en el navegador sin librerías externas: el `.xlsx` es un ZIP de Office Open XML (`zip.ts`) y el PDF usa las fuentes estándar Helvetica.
+- El único cambio fuera de las clases nuevas fue ampliar el tipo que devuelve `generar()` para aceptar contenido binario (`ContenidoExportado`).
+
+| Ámbito | Pruebas nuevas o actualizadas |
+|---|---|
+| Backend (xUnit) | `PoliticaCancelacionServiceTests`: valor por defecto, guardado, rango 1–720, descripción del plazo y regla con varios plazos. En `CitaServiceTests`: plazos de 1, 24, 48 y 72 h, mensaje con el plazo vigente, cambio de plazo que aplica de inmediato, categorías, «Otro» con y sin motivo. En `CitasControllerTests`: la categoría llega al servicio. |
+| Frontend (Vitest) | Utilidades de cancelación con varios plazos; justificación de lista; `PoliticaCancelacionService`; formulario del administrador; «Mis citas» con 12, 48 y 240 h; tabla de citas; ZIP (CRC-32 y estructura); `.xlsx` con los mismos datos que el CSV; PDF bien formado (xref, longitudes, paginación, escapes); fábrica y descarga de los nuevos formatos. |
