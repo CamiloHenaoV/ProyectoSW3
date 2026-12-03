@@ -34,9 +34,12 @@ export class CitasService {
     return this.http.post<CitaListado>(`${this.baseUrl}/agendar`, request);
   }
 
-  cancelar(id: string, motivo?: string): Observable<void> {
-    const limpio = motivo?.trim();
-    const cuerpo: CancelarCitaRequest = limpio ? { motivo: limpio } : {};
+  /** CR-01: la justificación es una categoría de la lista y, si es «Otro», el motivo escrito. */
+  cancelar(id: string, justificacion: { categoria?: string; motivo?: string } = {}): Observable<void> {
+    const cuerpo: CancelarCitaRequest = {};
+    if (justificacion.categoria) cuerpo.categoria = justificacion.categoria;
+    const limpio = justificacion.motivo?.trim();
+    if (limpio && justificacion.categoria === 'Otro') cuerpo.motivo = limpio;
     return this.http.put<void>(`${this.baseUrl}/${id}/cancelar`, cuerpo);
   }
 

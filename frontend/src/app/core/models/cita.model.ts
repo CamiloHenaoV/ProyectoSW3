@@ -42,5 +42,8 @@ export interface ReagendarCitaRequest {
 
 /**Justificación obligatoria cuando cancela el paciente y opcional cuando cancela el personal*/
 export interface CancelarCitaRequest {
+  /** CR-01: Viaje, Salud, Trabajo u Otro. */
+  categoria?: string;
+  /** Obligatorio solo si la categoría es «Otro». */
   motivo?: string;
 }
