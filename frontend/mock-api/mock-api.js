@@ -94,6 +94,14 @@ function franjas(medicoId, fecha) {
   }
   return out;
 }
+// CR-01: plazo de cancelación (por defecto 48 h) y lista de justificaciones
+const politica = { horasAnticipacion: 48, fechaActualizacion: null };
+const CATEGORIAS = ['Viaje', 'Salud', 'Trabajo', 'Otro'];
+const describirPlazo = (h) => {
+  let t = h === 1 ? '1 hora' : `${h} horas`;
+  if (h >= 24 && h % 24 === 0) t += h === 24 ? ' (1 día)' : ` (${h / 24} días)`;
+  return t;
+};
 const send = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
 http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', 'http://localhost:4200');
@@ -117,19 +125,41 @@ http.createServer((req, res) => {
       const c = citas.find((x) => x.id === cancelar[1]);
       if (!c) return send(res, 404);
       if (c.estado === 'Cancelada' || c.estado === 'Atendida') return send(res, 409, { detail: 'No se puede cancelar una cita cancelada o atendida.' });
-      const motivo = String((body ? JSON.parse(body) : {}).motivo || '').trim();
-      //solo el paciente tiene justificación obligatoria y plazo de 48 h
+      const cuerpo = body ? JSON.parse(body) : {};
+      const categoria = String(cuerpo.categoria || '').trim();
+      const motivo = String(cuerpo.motivo || '').trim();
+      // CR-01: la justificación se elige de una lista; «Otro» exige el texto. Solo el paciente tiene plazo.
+      if (categoria && !CATEGORIAS.includes(categoria)) return send(res, 409, { detail: 'La justificación debe ser Viaje, Salud, Trabajo u Otro.' });
+      if (categoria === 'Otro' && !motivo) return send(res, 409, { detail: 'Si la justificación es «Otro», debes escribir el motivo.' });
+      if (motivo.length > 500) return send(res, 409, { detail: 'La justificación no puede superar 500 caracteres.' });
       if (tiene('Paciente')) {
         if (c.pacienteDocumento !== p.documento) return send(res, 403, { detail: 'Solo puedes cancelar tus propias citas.' });
-        if (!motivo) return send(res, 409, { detail: 'Debes indicar la justificación de la cancelación.' });
-        if (motivo.length > 500) return send(res, 409, { detail: 'La justificación no puede superar 500 caracteres.' });
+        if (!categoria && !motivo) return send(res, 409, { detail: 'Debes elegir la justificación de la cancelación (Viaje, Salud, Trabajo u Otro).' });
         const [y, m, d] = c.fecha.substring(0, 10).split('-').map(Number);
         const [h, mi] = c.horaInicio.split(':').map(Number);
         const horas = (Date.UTC(y, m - 1, d, h, mi) - (Date.now() - 5 * 3600 * 1000)) / 3600000; // hora de Colombia
-        if (horas < 48) return send(res, 409, { detail: 'Solo puedes cancelar una cita con al menos 2 días (48 horas) de anticipación.' });
+        if (horas < politica.horasAnticipacion) {
+          return send(res, 409, { detail: `Solo puedes cancelar una cita con al menos ${describirPlazo(politica.horasAnticipacion)} de anticipación.` });
+        }
       }
-      c.estado = 'Cancelada'; c.motivoCancelacion = motivo || null;
+      c.estado = 'Cancelada';
+      c.categoriaCancelacion = categoria || (motivo ? 'Otro' : null);
+      c.motivoCancelacion = categoria && categoria !== 'Otro' ? categoria : motivo || null;
       return send(res, 204);
+    }
+    // CR-01: plazo de cancelación configurable por el administrador
+    if (pathname === '/api/politica-cancelacion') {
+      if (req.method === 'GET') return send(res, 200, politica);
+      if (req.method === 'PUT') {
+        if (!tiene('Administrador')) return send(res, 403, { detail: 'Prohibido' });
+        const horas = Number((body ? JSON.parse(body) : {}).horasAnticipacion);
+        if (!Number.isInteger(horas) || horas < 1 || horas > 720) {
+          return send(res, 400, { detail: 'El plazo de cancelación debe estar entre 1 y 720 horas.' });
+        }
+        politica.horasAnticipacion = horas;
+        politica.fechaActualizacion = new Date().toISOString();
+        return send(res, 200, politica);
+      }
     }
     if (pathname === '/api/citas/franjas-disponibles') return send(res, 200, franjas(query.medicoId, query.fecha));
     if (pathname === '/api/citas/mis-citas') return send(res, 200, citas.filter((c) => c.pacienteDocumento === p.documento));
