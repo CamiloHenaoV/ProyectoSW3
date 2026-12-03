@@ -1,12 +1,15 @@
 db = db.getSiblingDB("piedrazul_db");
 
 // Limpieza completa para reiniciar la base de datos local
-const collections = ["citas", "configuraciones_medico", "medicos", "pacientes"];
+const collections = ["citas", "configuraciones_medico", "medicos", "pacientes", "parametros_cancelacion"];
 for (const collectionName of collections) {
   if (db.getCollectionNames().includes(collectionName)) {
     db.getCollection(collectionName).deleteMany({});
   }
 }
+
+// CR-01: plazo de cancelación por defecto (el administrador puede cambiarlo desde «Configuración»)
+db.parametros_cancelacion.insertOne({ _id: "politica-cancelacion", HorasAnticipacion: 48, FechaActualizacion: new Date() });
 
 // Médicos
 const medicos = [
