@@ -25,10 +25,29 @@ describe('ExportacionCitasService', () => {
     click.mockRestore();
   });
 
+  it('descarga los formatos binarios (Excel y PDF) con su extensión y tipo', () => {
+    const blobs: Blob[] = [];
+    Object.assign(URL, { createObjectURL: (b: Blob) => (blobs.push(b), 'blob:prueba'), revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const service = TestBed.inject(ExportacionCitasService);
+    const contexto = { medico: 'Dra. Ana Restrepo', fecha: '2026-11-03' };
+
+    expect(service.exportar([], 'xlsx', contexto)).toBe('citas_dra-ana-restrepo_2026-11-03.xlsx');
+    expect(service.exportar([], 'pdf', contexto)).toBe('citas_dra-ana-restrepo_2026-11-03.pdf');
+    expect(blobs.map((b) => b.type)).toEqual([
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/pdf'
+    ]);
+    expect(blobs.every((b) => b.size > 0)).toBe(true);
+    click.mockRestore();
+  });
+
   it('expone los formatos para el selector de la pantalla', () => {
     expect(TestBed.inject(ExportacionCitasService).formatos()).toEqual([
       { value: 'csv-excel', label: 'CSV para Excel (;)' },
-      { value: 'csv', label: 'CSV estándar (,)' }
+      { value: 'csv', label: 'CSV estándar (,)' },
+      { value: 'xlsx', label: 'Excel (.xlsx)' },
+      { value: 'pdf', label: 'PDF (para imprimir)' }
     ]);
   });
 });
