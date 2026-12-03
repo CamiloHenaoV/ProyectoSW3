@@ -7,18 +7,22 @@ import { SelectField, SelectOption } from '../../shared/atoms/select-field/selec
 import { Button } from '../../shared/atoms/button/button';
 import { FormularioConfiguracion } from '../../shared/organisms/formulario-configuracion/formulario-configuracion';
 import { mensajeDeError } from '../../core/utils/http-errores';
+import { PoliticaCancelacionService } from '../../core/services/politica-cancelacion.service';
+import { FormularioPoliticaCancelacion } from '../../shared/organisms/formulario-politica-cancelacion/formulario-politica-cancelacion';
+import { HORAS_ANTICIPACION_POR_DEFECTO, describirPlazo } from '../../core/utils/cancelacion';
 
 // RF3: Yo como administrador necesito configurar los parametros del sistema
 // para que el agendamiento autonomo funcione acorde a la disponibilidad de cada medico/terapista.
 @Component({
   selector: 'app-admin-config',
-  imports: [SelectField, Button, FormularioConfiguracion],
+  imports: [SelectField, Button, FormularioConfiguracion, FormularioPoliticaCancelacion],
   templateUrl: './admin-config.html',
   styleUrl: './admin-config.scss'
 })
 export class AdminConfig {
   private configuracionService = inject(ConfiguracionService);
   private medicosService = inject(MedicosService);
+  private politicaService = inject(PoliticaCancelacionService);
 
   medicos = signal<Medico[]>([]);
   configuraciones = signal<ConfiguracionMedico[]>([]);
@@ -27,12 +31,35 @@ export class AdminConfig {
   mensaje = signal('');
   mensajeEsError = signal(false);
 
+  // CR-01: plazo de cancelación
+  horasCancelacion = signal(HORAS_ANTICIPACION_POR_DEFECTO);
+  guardandoPolitica = signal(false);
+
   constructor() {
     this.medicosService.listar(true).subscribe({
       next: (medicos) => this.medicos.set(medicos),
       error: (err) => this.avisarError(mensajeDeError(err, 'No fue posible cargar los médicos y terapistas.'))
     });
     this.cargarConfiguraciones();
+    this.politicaService.obtener().subscribe({
+      next: (politica) => this.horasCancelacion.set(politica.horasAnticipacion),
+      error: (err) => this.avisarError(mensajeDeError(err, 'No fue posible cargar la política de cancelación.'))
+    });
+  }
+
+  guardarPolitica(horas: number): void {
+    this.guardandoPolitica.set(true);
+    this.politicaService.actualizar(horas).subscribe({
+      next: (politica) => {
+        this.guardandoPolitica.set(false);
+        this.horasCancelacion.set(politica.horasAnticipacion);
+        this.avisar(`Plazo actualizado: los pacientes pueden cancelar hasta ${describirPlazo(politica.horasAnticipacion)} antes de la cita.`);
+      },
+      error: (err) => {
+        this.guardandoPolitica.set(false);
+        this.avisarError(mensajeDeError(err, 'No fue posible guardar la política de cancelación.'));
+      }
+    });
   }
 
   get opcionesMedicos(): SelectOption[] {
